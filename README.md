@@ -25,11 +25,11 @@ React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privad
 - [x] Permisos por fila y pruebas de acceso indebido
 - [x] Base de la etapa 1: materias, tareas, entregas, comentarios privados, notas, anuncios y avisos (`0002`)
 - [x] Ingreso en el servidor: alta, PIN, reinicio de PIN y límite por IP (`0003` + Edge Function)
-- [ ] Probar la base y la función de ingreso en un proyecto Supabase real
+- [x] Probar la base y la función de ingreso en un proyecto Supabase real (alta, aprobación, ingreso, reinicio de PIN y segundo factor docente funcionando)
 - [x] Esqueleto de la app (React + Vite + PWA) con ingreso de estudiantes y docentes y panel docente básico
 
 ### Etapa 1 · Tareas y notas
-- [x] Alta e ingreso del estudiante (pantallas listas; falta probar con Supabase real)
+- [x] Alta e ingreso del estudiante (probado con Supabase real)
 - [x] Aprobación de ingresos, desbloqueo y reinicio de PIN (docente)
 - [ ] Materias y tareas con checklist y rúbrica (docente)
 - [ ] Entrega de hasta 3 archivos por tarea (estudiante)
@@ -85,7 +85,7 @@ mockups/        capturas de las pantallas de la etapa 1
 | Función de ingreso (19 casos) | `node --test supabase/tests/ingreso.test.mjs` | Node 22.18 o más nuevo |
 | Cliente de la app (6 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
 
-Las pruebas de la base usan una imitación mínima de Supabase. Falta repetirlas en un proyecto real.
+Las pruebas automáticas de la base usan una imitación mínima de Supabase. El ingreso completo ya se probó a mano en un proyecto real; falta repetir las pruebas de permisos de la etapa 1 allí.
 
 ## ▶️ Correr la app
 
