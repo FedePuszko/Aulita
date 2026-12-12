@@ -107,3 +107,7 @@ Sin `.env.local` la app muestra un aviso de que falta configurar. La sesión que
 - Variables de la función (`supabase secrets set`): `PIN_SECRET` (32 caracteres o más, al azar), `EMAIL_DOMINIO` y `ORIGEN_PERMITIDO`.
 - Las claves `service_role` y el archivo `.env` nunca van al repositorio.
 - No cargar datos reales de estudiantes en demos ni en este repositorio.
+
+## 📄 Licencia
+
+© 2026 Federico Puszko y Milena Lingua. Todos los derechos reservados. Ver [LICENSE](LICENSE).
