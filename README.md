@@ -26,11 +26,11 @@ React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privad
 - [x] Base de la etapa 1: materias, tareas, entregas, comentarios privados, notas, anuncios y avisos (`0002`)
 - [x] Ingreso en el servidor: alta, PIN, reinicio de PIN y límite por IP (`0003` + Edge Function)
 - [ ] Probar la base y la función de ingreso en un proyecto Supabase real
-- [ ] Esqueleto de la app (React + Vite + PWA)
+- [x] Esqueleto de la app (React + Vite + PWA) con ingreso de estudiantes y docentes y panel docente básico
 
 ### Etapa 1 · Tareas y notas
-- [ ] Alta e ingreso del estudiante
-- [ ] Aprobación de ingresos y reinicio de PIN (docente)
+- [x] Alta e ingreso del estudiante (pantallas listas; falta probar con Supabase real)
+- [x] Aprobación de ingresos, desbloqueo y reinicio de PIN (docente)
 - [ ] Materias y tareas con checklist y rúbrica (docente)
 - [ ] Entrega de hasta 3 archivos por tarea (estudiante)
 - [ ] Corrección con rúbrica, nota y devolución (docente)
@@ -71,6 +71,7 @@ Uso público o abierto · fotos de los usuarios · publicación en tiendas de ap
 supabase/
   migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso
   functions/    ingreso/  Edge Function: alta, entrar, cambiar PIN, reiniciar PIN
+app/            la app (React + Vite + PWA)
   tests/        pruebas de acceso indebido y del ingreso
 demo/           demos navegables en un solo HTML (datos inventados)
 mockups/        capturas de las pantallas de la etapa 1
@@ -82,8 +83,20 @@ mockups/        capturas de las pantallas de la etapa 1
 |---|---|---|
 | Base de datos y permisos (333 casos) | `python3 supabase/tests/pruebas.py` | PostgreSQL 16 instalado |
 | Función de ingreso (19 casos) | `node --test supabase/tests/ingreso.test.mjs` | Node 22.18 o más nuevo |
+| Cliente de la app (6 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
 
 Las pruebas de la base usan una imitación mínima de Supabase. Falta repetirlas en un proyecto real.
+
+## ▶️ Correr la app
+
+```
+cd app
+npm install
+cp .env.example .env.local   # completar con la URL y la clave anon de tu proyecto Supabase
+npm run dev
+```
+
+Sin `.env.local` la app muestra un aviso de que falta configurar. La sesión queda solo en la pestaña (no sobrevive al cierre), pensado para compus compartidas de la escuela.
 
 ## 🔐 Ingreso y seguridad
 
