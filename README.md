@@ -1,27 +1,96 @@
-# App de seguimiento de trayectoria académica
+# 🎓 Aulita
 
-App para estudiantes de especialidades técnicas: seguimiento de la ruta de aprendizaje, tareas, notas y logros. Pensada para un círculo cerrado (cursos con menores de edad), con privacidad e integridad de datos como prioridad.
+App para estudiantes de especialidades técnicas: seguimiento de la ruta de aprendizaje, tareas, notas y logros. Pensada para un círculo cerrado (cursos con menores de edad), con la privacidad y la integridad de los datos como prioridad.
 
-**Estado:** diseño y piloto. Nombre a definir.
+> **Estado:** diseño y base de datos listas para la etapa 1. Todavía no hay app instalable. El nombre "Aulita" es provisorio.
 
-## Idea
+## ✨ Idea
+
 - Una sola app web instalable (PWA) para celular (Android e iPhone) y computadora.
-- Roles: estudiante y docente. El estudiante ingresa con código del curso + apodo + PIN, y el docente aprueba cada ingreso. Sin fotos ni nombres reales.
-- Estilo "durazno y lila".
+- Dos roles: **estudiante** y **docente**.
+- El estudiante ingresa con **código del curso + apodo + PIN**, y el docente aprueba cada ingreso. Sin fotos ni nombres reales.
+- Los docentes arman los cursos, las materias, las tareas y las rutas desde la app.
+- Estilo "durazno y lila", con XP (500 por nivel) y logros.
 
-## Stack previsto
-React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privado) · GitHub. Herramientas abiertas o gratuitas.
+## 🧰 Stack
 
-## Estructura
-- `supabase/migrations/`: esquema de la base de datos (tablas, permisos por fila, funciones).
-- `supabase/tests/`: pruebas de acceso indebido sobre una base PostgreSQL local. Ejecutar: `python3 supabase/tests/pruebas.py` (requiere PostgreSQL 16 instalado).
-- `demo/`: demos navegables en un solo HTML (abrir en el navegador; los datos quedan en el navegador y son inventados).
-- `mockups/`: capturas de las pantallas de la etapa 1.
+React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privado, Edge Functions) · GitHub. Solo herramientas abiertas o gratuitas.
 
-## Etapas
-1. Tareas y notas · 2. Calendario y asistencias · 3. Recorrido y recursos · 4. Gamificación · 5. Foro, cuestionarios y avisos al celular.
+## 🗺️ Roadmap
 
-## Seguridad y datos de menores
-- No subir nunca claves ni el archivo `.env`.
+### Base y diseño
+- [x] Diseño de las 20 pantallas de la etapa 1 (estudiante y docente, celular y PC)
+- [x] Demo navegable de la etapa 1
+- [x] Base de datos inicial: cursos, estudiantes, rutas, logros y entregas (`0001`)
+- [x] Permisos por fila y pruebas de acceso indebido
+- [x] Base de la etapa 1: materias, tareas, entregas, comentarios privados, notas, anuncios y avisos (`0002`)
+- [x] Ingreso en el servidor: alta, PIN, reinicio de PIN y límite por IP (`0003` + Edge Function)
+- [ ] Probar la base y la función de ingreso en un proyecto Supabase real
+- [ ] Esqueleto de la app (React + Vite + PWA)
+
+### Etapa 1 · Tareas y notas
+- [ ] Alta e ingreso del estudiante
+- [ ] Aprobación de ingresos y reinicio de PIN (docente)
+- [ ] Materias y tareas con checklist y rúbrica (docente)
+- [ ] Entrega de hasta 3 archivos por tarea (estudiante)
+- [ ] Corrección con rúbrica, nota y devolución (docente)
+- [ ] Comentarios privados por tarea
+- [ ] Notas por bimestre y final
+- [ ] Anuncios y campana de avisos
+
+### Etapa 2 · Calendario y asistencias
+- [ ] Calendario del curso
+- [ ] Asistencias por materia
+
+### Etapa 3 · Recorrido y recursos
+- [ ] Ruta de aprendizaje por módulos
+- [ ] Recursos y material por tema
+
+### Etapa 4 · Gamificación
+- [ ] XP y niveles
+- [ ] Logros del sistema y logros armados por el docente
+- [ ] Rachas (no cuentan fines de semana, feriados ni días sin clase)
+- [ ] Ranking de los 10 primeros, con opción de no aparecer
+
+### Etapa 5 · Foro, cuestionarios y avisos
+- [ ] Foro abierto a todo el curso
+- [ ] Cuestionarios
+- [ ] Avisos al celular, que se pueden silenciar desde la app
+
+### Antes de usarla con un curso real
+- [ ] Autorización de la escuela y de las familias
+- [ ] Prueba en un iPhone y un Android reales
+- [ ] Prueba piloto con un curso
+
+### Fuera del alcance
+Uso público o abierto · fotos de los usuarios · publicación en tiendas de apps (se evalúa más adelante) · servicios pagos.
+
+## 📁 Estructura
+
+```
+supabase/
+  migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso
+  functions/    ingreso/  Edge Function: alta, entrar, cambiar PIN, reiniciar PIN
+  tests/        pruebas de acceso indebido y del ingreso
+demo/           demos navegables en un solo HTML (datos inventados)
+mockups/        capturas de las pantallas de la etapa 1
+```
+
+## 🧪 Pruebas
+
+| Qué prueba | Comando | Requiere |
+|---|---|---|
+| Base de datos y permisos (333 casos) | `python3 supabase/tests/pruebas.py` | PostgreSQL 16 instalado |
+| Función de ingreso (19 casos) | `node --test supabase/tests/ingreso.test.mjs` | Node 22.18 o más nuevo |
+
+Las pruebas de la base usan una imitación mínima de Supabase. Falta repetirlas en un proyecto real.
+
+## 🔐 Ingreso y seguridad
+
+- La contraseña real de cada estudiante se calcula en el servidor combinando el PIN con un secreto (`PIN_SECRET`). El PIN solo no sirve para probar contra la base.
+- 5 intentos fallidos bloquean la cuenta, y el intento se cuenta antes de probar el PIN. Todos los errores de ingreso dicen lo mismo, así no se sabe qué apodos existen.
+- El PIN no puede ser obvio (0000, 1234…). El reinicio lo autoriza el docente con segundo factor y genera un PIN temporal que dura 24 horas.
+- Límite de pedidos por IP. La IP nunca se guarda, solo un hash.
+- Variables de la función (`supabase secrets set`): `PIN_SECRET` (32 caracteres o más, al azar), `EMAIL_DOMINIO` y `ORIGEN_PERMITIDO`.
+- Las claves `service_role` y el archivo `.env` nunca van al repositorio.
 - No cargar datos reales de estudiantes en demos ni en este repositorio.
-- Antes de usarla con un curso real hace falta la autorización de la escuela y de las familias.

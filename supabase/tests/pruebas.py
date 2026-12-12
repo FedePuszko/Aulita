@@ -11,7 +11,7 @@ def psql(sql):
 def sql(q):
     r=psql(q); assert r.returncode==0, r.stderr; return r.stdout.strip()
 AQUI=os.path.dirname(os.path.abspath(__file__))
-for f in (os.path.join(AQUI,'supabase_simulado.sql'),os.path.join(AQUI,'..','migrations','0001_base.sql'),os.path.join(AQUI,'..','migrations','0002_etapa1_tareas.sql')): sql(open(f).read())
+for f in (os.path.join(AQUI,'supabase_simulado.sql'),os.path.join(AQUI,'..','migrations','0001_base.sql'),os.path.join(AQUI,'..','migrations','0002_etapa1_tareas.sql'),os.path.join(AQUI,'..','migrations','0003_ingreso_servidor.sql')): sql(open(f).read())
 P1,P2,A1,A2,B1=[str(uuid.uuid4()) for _ in range(5)]
 sql(''.join(f"insert into auth.users values('{u}');" for u in (P1,P2,A1,A2,B1)))
 sql(f"insert into public.profes(id,nombre) values('{P1}','Profe 1'),('{P2}','Profe 2')")
@@ -335,6 +335,46 @@ ok('A1 silencia los avisos al celular', como(A1,"select silenciar_avisos(true)")
 check('solo cambia el de A1', num(p1(f"select avisos_silenciados::int from estudiantes where id='{A1}'"))=='1' and num(p1(f"select avisos_silenciados::int from estudiantes where id='{A2}'"))=='0')
 no('estudiante no cambia el flag directo', como(A2,f"update estudiantes set avisos_silenciados=true where id='{A2}'"))
 
+
+# ═════════ INGRESO DEL SERVIDOR: límite por IP, estado del PIN, cierre de sesiones ═════════
+import time
+H='a'*43
+no('estudiante no usa el límite por IP', como(A1,f"select srv_limite_ip('{H}','entrar',5,60)"))
+no('profe no usa el límite por IP', p1(f"select srv_limite_ip('{H}','entrar',5,60)"))
+no('anónimo no usa el límite por IP', como(A1,f"select srv_limite_ip('{H}','entrar',5,60)",role='anon'))
+no('estudiante no entra al esquema priv', como(A1,"select count(*) from priv.pedidos_ip"))
+r=[srv(f"select srv_limite_ip('{H}','entrar',3,60)").stdout.strip() for _ in range(5)]
+check('el límite deja pasar 3 y corta el resto', r==['t','t','t','f','f'], str(r))
+check('otra acción cuenta aparte', srv(f"select srv_limite_ip('{H}','alta',3,60)").stdout.strip()=='t')
+check('otra IP cuenta aparte', srv(f"select srv_limite_ip('{'b'*43}','entrar',3,60)").stdout.strip()=='t')
+for nombre,args in [('hash corto',"'abc','entrar',3,60"),('máximo cero',f"'{H}','entrar',0,60"),('ventana cero',f"'{H}','entrar',3,0"),('ventana de más de un día',f"'{H}','entrar',3,100000"),('acción nula',f"'{H}',null,3,60")]:
+    no('límite rechaza parámetros inválidos: '+nombre, srv(f"select srv_limite_ip({args})"))
+ok('ventana corta', srv(f"select srv_limite_ip('{'c'*43}','x',1,1)"))
+check('la 2.ª pasa el tope', srv(f"select srv_limite_ip('{'c'*43}','x',1,1)").stdout.strip()=='f')
+time.sleep(1.2)
+check('vencida la ventana se reinicia', srv(f"select srv_limite_ip('{'c'*43}','x',1,1)").stdout.strip()=='t')
+check('la tabla no guarda IPs, solo hashes', sql("select count(*) from priv.pedidos_ip where hash ~ '^[0-9.]+$'")=='0')
+
+no('estudiante no consulta el estado del PIN', como(A1,f"select srv_estado_acceso('{A1}')"))
+no('profe no consulta el estado del PIN', p1(f"select srv_estado_acceso('{A1}')"))
+check('sin reinicio no hay PIN temporal', srv(f"select srv_estado_acceso('{A3}')").stdout.strip()=='f')
+check('usuario inexistente no tiene PIN temporal', srv(f"select srv_estado_acceso('{uuid.uuid4()}')").stdout.strip()=='f')
+no('otro profe no autoriza el reinicio', p1(f"select autorizar_pin_nuevo('{A3}')"))
+ok('el profe autoriza el reinicio', p2(f"select autorizar_pin_nuevo('{A3}')"))
+check('con reinicio hay PIN temporal vigente', srv(f"select srv_estado_acceso('{A3}')").stdout.strip()=='t')
+sql(f"update priv.accesos set pin_temporal_vence = now() - interval '1 minute' where estudiante_id='{A3}'")
+check('vencido el temporal ya no cuenta', srv(f"select srv_estado_acceso('{A3}')").stdout.strip()=='f')
+ok('el profe lo autoriza de nuevo', p2(f"select autorizar_pin_nuevo('{A3}')"))
+ok('el estudiante elige su PIN', srv(f"select srv_pin_elegido('{A3}')"))
+check('ya no tiene temporal', srv(f"select srv_estado_acceso('{A3}')").stdout.strip()=='f')
+no('no se elige PIN sin temporal vigente', srv(f"select srv_pin_elegido('{A3}')"))
+
+S1,S2=str(uuid.uuid4()),str(uuid.uuid4())
+sql(f"insert into auth.sessions(id,user_id) values('{S1}','{A3}'),(gen_random_uuid(),'{A3}'),('{S2}','{A1}')")
+no('estudiante no cierra sesiones', como(A1,f"select srv_cerrar_sesiones('{A3}')"))
+no('profe no cierra sesiones', p2(f"select srv_cerrar_sesiones('{A3}')"))
+ok('el servidor cierra las sesiones', srv(f"select srv_cerrar_sesiones('{A3}')"))
+check('se cerraron las de ese usuario y solo esas', sql(f"select count(*) from auth.sessions where user_id='{A3}'")=='0' and sql(f"select count(*) from auth.sessions where user_id='{A1}'")=='1')
 
 # Ingreso
 sql("update public.codigos_curso set vence_en = now() - interval '1 day'")
