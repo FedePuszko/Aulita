@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { anotarse, entrar } from "../lib/ingreso";
 import { CLAVE_ANON, URL_SUPABASE, supabase } from "../lib/supabase";
 import { errorApodo, errorCodigo, errorPin } from "../lib/validar";
@@ -86,24 +86,56 @@ function FormDocente() {
 function Docente2FA() {
   const { recargar, salir } = useSesion();
   const [codigo, setCodigo] = useState(""); const [error, setError] = useState(""); const [ocupado, setOcupado] = useState(false);
+  const [alta, setAlta] = useState<{ id: string; qr: string; secreto: string } | null>(null);
+  const [sinFactor, setSinFactor] = useState(false);
+  useEffect(() => {
+    void supabase!.auth.mfa.listFactors().then((f) => { if (!f.data?.totp.some((x) => x.status === "verified")) setSinFactor(true); });
+  }, []);
+
   async function enviar(ev: FormEvent) {
     ev.preventDefault(); setError(""); setOcupado(true);
-    const f = await supabase!.auth.mfa.listFactors();
-    const factor = f.data?.totp.find((x) => x.status === "verified");
-    if (!factor) { setOcupado(false); return setError("Tu cuenta todavía no tiene segundo factor. Pedile a quien administra el proyecto que lo active."); }
-    const r = await supabase!.auth.mfa.challengeAndVerify({ factorId: factor.id, code: codigo.trim() });
+    let factorId = alta?.id;
+    if (!factorId) {
+      const f = await supabase!.auth.mfa.listFactors();
+      factorId = f.data?.totp.find((x) => x.status === "verified")?.id;
+      if (!factorId) { setOcupado(false); setSinFactor(true); return; }
+    }
+    const r = await supabase!.auth.mfa.challengeAndVerify({ factorId, code: codigo.trim() });
     setOcupado(false);
     if (r.error) return setError("El código no es correcto o venció.");
     await recargar();
   }
+
+  // Primera vez: se genera el QR para escanearlo con una app de autenticación (Google Authenticator, Aegis, etc.).
+  async function activar() {
+    setError(""); setOcupado(true);
+    const viejos = await supabase!.auth.mfa.listFactors();
+    for (const f of viejos.data?.all ?? []) if (f.status === "unverified") await supabase!.auth.mfa.unenroll({ factorId: f.id });
+    const r = await supabase!.auth.mfa.enroll({ factorType: "totp", friendlyName: "Aulita" });
+    setOcupado(false);
+    if (r.error || !r.data) return setError("No se pudo activar el segundo factor. Probá de nuevo.");
+    setAlta({ id: r.data.id, qr: r.data.totp.qr_code, secreto: r.data.totp.secret }); setSinFactor(false);
+  }
+
   return (
     <Marco titulo="Segundo factor">
-      <form onSubmit={enviar}>
-        <Campo etiqueta="Código de tu app de autenticación (6 números)" valor={codigo} onCambio={(v) => setCodigo(v.replace(/\D/g, ""))} max={6} auto="one-time-code" />
-        {error ? <Aviso tipo="error">{error}</Aviso> : null}
-        <button className="btn" disabled={ocupado || codigo.length !== 6}>Verificar</button>
-        <button type="button" className="btn sec" onClick={salir}>Cancelar</button>
-      </form>
+      {alta ? (
+        <>
+          <Aviso tipo="info">Escaneá este código con tu app de autenticación y escribí el número de 6 dígitos que te muestra.</Aviso>
+          <img src={alta.qr} alt="Código QR para tu app de autenticación" width={200} height={200} style={{ display: "block", margin: "0 auto 8px" }} />
+          <p className="suave">Si no podés escanear, cargá esta clave a mano: <code>{alta.secreto}</code></p>
+        </>
+      ) : null}
+      {sinFactor && !alta ? <Aviso tipo="info">Tu cuenta todavía no tiene segundo factor. Es obligatorio para usar el panel docente.</Aviso> : null}
+      {sinFactor && !alta ? <button type="button" className="btn" disabled={ocupado} onClick={activar}>Activar segundo factor</button> : null}
+      {!sinFactor || alta ? (
+        <form onSubmit={enviar}>
+          <Campo etiqueta="Código de tu app de autenticación (6 números)" valor={codigo} onCambio={(v) => setCodigo(v.replace(/\D/g, ""))} max={6} auto="one-time-code" />
+          {error ? <Aviso tipo="error">{error}</Aviso> : null}
+          <button className="btn" disabled={ocupado || codigo.length !== 6}>Verificar</button>
+        </form>
+      ) : error ? <Aviso tipo="error">{error}</Aviso> : null}
+      <button type="button" className="btn sec" onClick={salir}>Cancelar</button>
     </Marco>
   );
 }
