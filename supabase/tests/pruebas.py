@@ -11,7 +11,7 @@ def psql(sql):
 def sql(q):
     r=psql(q); assert r.returncode==0, r.stderr; return r.stdout.strip()
 AQUI=os.path.dirname(os.path.abspath(__file__))
-for f in (os.path.join(AQUI,'supabase_simulado.sql'),os.path.join(AQUI,'..','migrations','0001_base.sql'),os.path.join(AQUI,'..','migrations','0002_etapa1_tareas.sql'),os.path.join(AQUI,'..','migrations','0003_ingreso_servidor.sql')): sql(open(f).read())
+for f in (os.path.join(AQUI,'supabase_simulado.sql'),os.path.join(AQUI,'..','migrations','0001_base.sql'),os.path.join(AQUI,'..','migrations','0002_etapa1_tareas.sql'),os.path.join(AQUI,'..','migrations','0003_ingreso_servidor.sql'),os.path.join(AQUI,'..','migrations','0004_crear_curso.sql')): sql(open(f).read())
 P1,P2,A1,A2,B1=[str(uuid.uuid4()) for _ in range(5)]
 sql(''.join(f"insert into auth.users values('{u}');" for u in (P1,P2,A1,A2,B1)))
 sql(f"insert into public.profes(id,nombre) values('{P1}','Profe 1'),('{P2}','Profe 2')")
@@ -375,6 +375,25 @@ no('estudiante no cierra sesiones', como(A1,f"select srv_cerrar_sesiones('{A3}')
 no('profe no cierra sesiones', p2(f"select srv_cerrar_sesiones('{A3}')"))
 ok('el servidor cierra las sesiones', srv(f"select srv_cerrar_sesiones('{A3}')"))
 check('se cerraron las de ese usuario y solo esas', sql(f"select count(*) from auth.sessions where user_id='{A3}'")=='0' and sql(f"select count(*) from auth.sessions where user_id='{A1}'")=='1')
+
+# ═════════ CREAR CURSO DESDE LA APP ═════════
+no('estudiante no crea cursos', como(A1,"select crear_curso('Mi curso')"))
+no('anónimo no crea cursos', como(A1,"select crear_curso('Mi curso')",role='anon'))
+no('profe sin segundo factor no crea cursos', como(P4,"select crear_curso('X')"))
+no('profe dado de alta pero sin segundo factor no crea cursos', como(P1,"select crear_curso('X')"))
+no('nombre vacío', p4("select crear_curso('   ')"))
+no('nombre nulo', p4("select crear_curso(null)"))
+no('nombre de más de 80 caracteres', p4(f"select crear_curso('{'x'*81}')"))
+CN=ok('profe crea un curso', p4("select crear_curso('  5.º B  ')"))
+check('el curso queda a nombre del profe, con el nombre recortado', sql(f"select profe_id::text||'|'||nombre from cursos where id='{CN}'")==f"{P4}|5.º B")
+check('se creó su ruta publicada con el mismo nombre', sql(f"select r.publicada::text||'|'||r.nombre||'|'||(r.profe_id='{P4}')::text from cursos c join rutas r on r.id=c.ruta_id where c.id='{CN}'")=='true|5.º B|true')
+check('queda en la auditoría', sql(f"select count(*) from priv.auditoria where accion='curso_creado' and objeto='{CN}'")=='1')
+check('el profe ve su curso', num(p4("select count(*) from cursos"))=='1')
+vacio('otro profe no ve el curso nuevo', como(P3,"select count(*) from cursos where nombre='5.º B'",'aal2'))
+vacio('estudiante no ve el curso nuevo', como(A1,"select count(*) from cursos where nombre='5.º B'"))
+no('el profe que crea no pisa cursos de otros', p4(f"select cambiar_estado_estudiante('{A1}','baja')"))
+ok('puede agregar materias a su curso nuevo', p4(f"insert into materias(curso_id,nombre,color) values('{CN}','Electrónica','menta')"))
+no('otro profe no agrega materias a ese curso', como(P3,f"insert into materias(curso_id,nombre) values('{CN}','Intruso')",'aal2'))
 
 # Ingreso
 sql("update public.codigos_curso set vence_en = now() - interval '1 day'")

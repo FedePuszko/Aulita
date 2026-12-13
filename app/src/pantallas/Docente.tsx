@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { reiniciarPin } from "../lib/ingreso";
 import { CLAVE_ANON, URL_SUPABASE, supabase } from "../lib/supabase";
 import { useSesion } from "../sesion";
@@ -6,17 +6,21 @@ import { Aviso, Marco } from "./Marco";
 
 type Alumno = { id: string; apodo: string; estado: "pendiente" | "aprobado" | "baja"; curso_id: string };
 type Curso = { id: string; nombre: string };
+type Materia = { id: string; curso_id: string; nombre: string; color: string };
+const COLORES = ["lila", "rosa", "celeste", "menta", "durazno", "amarillo"] as const;
 
 export function Docente() {
   const { salir } = useSesion();
-  const [alumnos, setAlumnos] = useState<Alumno[]>([]); const [cursos, setCursos] = useState<Curso[]>([]);
+  const [alumnos, setAlumnos] = useState<Alumno[]>([]); const [cursos, setCursos] = useState<Curso[]>([]); const [materias, setMaterias] = useState<Materia[]>([]);
+  const [nuevoCurso, setNuevoCurso] = useState(""); const [nuevaMateria, setNuevaMateria] = useState<Record<string, { nombre: string; color: string }>>({});
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
 
   const cargar = useCallback(async () => {
     const a = await supabase!.from("estudiantes").select("id,apodo,estado,curso_id").order("apodo");
     const c = await supabase!.from("cursos").select("id,nombre").order("nombre");
-    if (a.error || c.error) return setMsg({ t: "error", x: "No se pudieron cargar los datos." });
-    setAlumnos((a.data ?? []) as Alumno[]); setCursos((c.data ?? []) as Curso[]);
+    const m = await supabase!.from("materias").select("id,curso_id,nombre,color").order("nombre");
+    if (a.error || c.error || m.error) return setMsg({ t: "error", x: "No se pudieron cargar los datos." });
+    setAlumnos((a.data ?? []) as Alumno[]); setCursos((c.data ?? []) as Curso[]); setMaterias((m.data ?? []) as Materia[]);
   }, []);
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -38,6 +42,28 @@ export function Docente() {
     const r = await supabase!.rpc("generar_codigo", { p_curso: c.id });
     setMsg(r.error ? { t: "error", x: "No se pudo generar el código." } : { t: "info", x: `Código de ${c.nombre}: ${r.data} (vale 7 días; reemplaza al anterior).` });
   }
+  async function crearCurso(ev: FormEvent) {
+    ev.preventDefault();
+    const nombre = nuevoCurso.trim();
+    if (!nombre) return setMsg({ t: "error", x: "Escribí el nombre del curso." });
+    const r = await supabase!.rpc("crear_curso", { p_nombre: nombre });
+    if (r.error) return setMsg({ t: "error", x: "No se pudo crear el curso. Revisá el nombre (hasta 80 caracteres)." });
+    setNuevoCurso(""); setMsg({ t: "ok", x: `Curso creado: ${nombre}. Generá su código para que los estudiantes se anoten.` });
+    await cargar();
+  }
+  async function crearMateria(c: Curso, ev: FormEvent) {
+    ev.preventDefault();
+    const f = nuevaMateria[c.id] ?? { nombre: "", color: "lila" };
+    const nombre = f.nombre.trim();
+    if (!nombre) return setMsg({ t: "error", x: "Escribí el nombre de la materia." });
+    const r = await supabase!.from("materias").insert({ curso_id: c.id, nombre, color: f.color });
+    if (r.error) {
+      return setMsg({ t: "error", x: r.error.code === "23505" ? "Ya hay una materia con ese nombre en este curso." : "No se pudo crear la materia." });
+    }
+    setNuevaMateria({ ...nuevaMateria, [c.id]: { nombre: "", color: f.color } });
+    setMsg({ t: "ok", x: `Materia creada: ${nombre}.` });
+    await cargar();
+  }
   async function desbloquear(a: Alumno) {
     const r = await supabase!.rpc("desbloquear_ingreso", { p_estudiante: a.id });
     setMsg(r.error ? { t: "error", x: "No se pudo desbloquear." } : { t: "ok", x: `${a.apodo} desbloqueado.` });
@@ -47,9 +73,31 @@ export function Docente() {
     <Marco titulo="Panel docente">
       {msg ? <Aviso tipo={msg.t}>{msg.x}</Aviso> : null}
       <h2>Cursos</h2>
-      {cursos.length === 0 ? <p className="suave">Todavía no hay cursos.</p> : cursos.map((c) => (
-        <div className="fila" key={c.id}><b>{c.nombre}</b><button className="btn chico" onClick={() => codigo(c)}>Generar código</button></div>
-      ))}
+      <form className="fila" onSubmit={crearCurso}>
+        <input className="entrada" value={nuevoCurso} onChange={(e) => setNuevoCurso(e.target.value)} maxLength={80} placeholder="Nuevo curso (ej.: 4.º A Electrónica)" aria-label="Nombre del curso nuevo" />
+        <button className="btn chico">Crear curso</button>
+      </form>
+      {cursos.length === 0 ? <p className="suave">Todavía no hay cursos.</p> : cursos.map((c) => {
+        const mats = materias.filter((m) => m.curso_id === c.id);
+        const f = nuevaMateria[c.id] ?? { nombre: "", color: "lila" };
+        return (
+          <div className="curso" key={c.id}>
+            <div className="fila"><b>{c.nombre}</b><button className="btn chico" onClick={() => codigo(c)}>Generar código</button></div>
+            <div className="materias">
+              {mats.length === 0 ? <span className="suave">Sin materias todavía.</span> : mats.map((m) => <span key={m.id} className={`mat ${m.color}`}>{m.nombre}</span>)}
+            </div>
+            <form className="fila" onSubmit={(e) => crearMateria(c, e)}>
+              <input className="entrada" value={f.nombre} maxLength={60} placeholder="Nueva materia" aria-label={`Nombre de la materia nueva de ${c.nombre}`}
+                onChange={(e) => setNuevaMateria({ ...nuevaMateria, [c.id]: { ...f, nombre: e.target.value } })} />
+              <select className="entrada corta" value={f.color} aria-label="Color de la materia"
+                onChange={(e) => setNuevaMateria({ ...nuevaMateria, [c.id]: { ...f, color: e.target.value } })}>
+                {COLORES.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+              <button className="btn chico sec">Agregar materia</button>
+            </form>
+          </div>
+        );
+      })}
       <h2>Estudiantes</h2>
       {alumnos.length === 0 ? <p className="suave">Todavía no hay estudiantes anotados.</p> : alumnos.map((a) => (
         <div className="fila" key={a.id}>
