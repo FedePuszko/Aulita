@@ -34,7 +34,11 @@ h2 { font-size: 1.05rem; margin: 20px 0 8px; }
 .curso { margin-bottom: 12px; padding: 8px 10px; border: 2px solid var(--tinta); border-radius: 6px; background: #FFFAF6; }
 .curso .fila:last-child { border-bottom: 0; }
 .materias { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
-.mat { font-size: .8rem; font-weight: 600; padding: 2px 10px; border: 2px solid var(--tinta); border-radius: 4px; }
+.mat { font: inherit; font-size: .8rem; cursor: pointer; color: var(--tinta); font-weight: 600; padding: 2px 10px; border: 2px solid var(--tinta); border-radius: 4px; }
+.matfila { display: inline-flex; gap: 2px; align-items: center; }
+.mini { font: inherit; font-size: .8rem; cursor: pointer; background: none; border: 0; color: var(--tinta); padding: 0 4px; }
 .mat.lila { background: #D8C8FF; } .mat.rosa { background: #FFC6DF; } .mat.celeste { background: #BFE3FF; }
 .mat.menta { background: #BDEBD0; } .mat.durazno { background: #FFD9C2; } .mat.amarillo { background: #FFF1A8; }
+.check { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 600; }
+textarea.entrada { width: 100%; resize: vertical; }
 @media (min-width: 900px) { .marco { max-width: 760px; } }

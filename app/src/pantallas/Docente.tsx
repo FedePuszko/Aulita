@@ -3,6 +3,7 @@ import { reiniciarPin } from "../lib/ingreso";
 import { CLAVE_ANON, URL_SUPABASE, supabase } from "../lib/supabase";
 import { useSesion } from "../sesion";
 import { Aviso, Marco } from "./Marco";
+import { DocenteTareas, type MateriaAbierta } from "./DocenteTareas";
 
 type Alumno = { id: string; apodo: string; estado: "pendiente" | "aprobado" | "baja"; curso_id: string };
 type Curso = { id: string; nombre: string };
@@ -12,7 +13,9 @@ const COLORES = ["lila", "rosa", "celeste", "menta", "durazno", "amarillo"] as c
 export function Docente() {
   const { salir } = useSesion();
   const [alumnos, setAlumnos] = useState<Alumno[]>([]); const [cursos, setCursos] = useState<Curso[]>([]); const [materias, setMaterias] = useState<Materia[]>([]);
+  const [abierta, setAbierta] = useState<MateriaAbierta | null>(null);
   const [nuevoCurso, setNuevoCurso] = useState(""); const [nuevaMateria, setNuevaMateria] = useState<Record<string, { nombre: string; color: string }>>({});
+  const [editando, setEditando] = useState<{ id: string; nombre: string; color: string } | null>(null);
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
 
   const cargar = useCallback(async () => {
@@ -64,10 +67,35 @@ export function Docente() {
     setMsg({ t: "ok", x: `Materia creada: ${nombre}.` });
     await cargar();
   }
+  async function guardarMateria(ev: FormEvent) {
+    ev.preventDefault();
+    if (!editando) return;
+    const nombre = editando.nombre.trim();
+    if (!nombre) return setMsg({ t: "error", x: "Escribí el nombre de la materia." });
+    const r = await supabase!.from("materias").update({ nombre, color: editando.color }).eq("id", editando.id).select("id");
+    if (r.error || !r.data || r.data.length === 0) {
+      return setMsg({ t: "error", x: r.error?.code === "23505" ? "Ya hay una materia con ese nombre en este curso." : "No se pudo guardar la materia." });
+    }
+    setEditando(null); setMsg({ t: "ok", x: `Materia actualizada: ${nombre}.` });
+    await cargar();
+  }
+  async function borrarMateria(m: { id: string; nombre: string }) {
+    if (!confirm(`¿Borrar la materia "${m.nombre}"? Solo se puede si no tiene tareas. Se borran también sus anuncios. No se puede deshacer.`)) return;
+    const r = await supabase!.from("materias").delete().eq("id", m.id).select("id");
+    if (r.error || !r.data || r.data.length === 0) {
+      return setMsg({ t: "error", x: r.error?.code === "23503"
+        ? `"${m.nombre}" tiene tareas o notas, así que no se puede borrar. Eliminá primero sus borradores; las tareas publicadas se conservan.`
+        : "No se pudo borrar la materia." });
+    }
+    setEditando(null); setMsg({ t: "ok", x: `Materia borrada: ${m.nombre}.` });
+    await cargar();
+  }
   async function desbloquear(a: Alumno) {
     const r = await supabase!.rpc("desbloquear_ingreso", { p_estudiante: a.id });
     setMsg(r.error ? { t: "error", x: "No se pudo desbloquear." } : { t: "ok", x: `${a.apodo} desbloqueado.` });
   }
+
+  if (abierta) return <DocenteTareas materia={abierta} onVolver={() => { setAbierta(null); void cargar(); }} />;
 
   return (
     <Marco titulo="Panel docente">
@@ -84,8 +112,27 @@ export function Docente() {
           <div className="curso" key={c.id}>
             <div className="fila"><b>{c.nombre}</b><button className="btn chico" onClick={() => codigo(c)}>Generar código</button></div>
             <div className="materias">
-              {mats.length === 0 ? <span className="suave">Sin materias todavía.</span> : mats.map((m) => <span key={m.id} className={`mat ${m.color}`}>{m.nombre}</span>)}
+              {mats.length === 0 ? <span className="suave">Sin materias todavía.</span> : mats.map((m) => (
+                <span className="matfila" key={m.id}>
+                  <button className={`mat ${m.color}`} title="Ver y crear tareas" onClick={() => setAbierta({ id: m.id, nombre: m.nombre, color: m.color, curso: c.nombre })}>{m.nombre} →</button>
+                  <button className="mini" title="Corregir nombre o color" aria-label={`Editar la materia ${m.nombre}`}
+                    onClick={() => setEditando({ id: m.id, nombre: m.nombre, color: m.color })}>✎</button>
+                </span>
+              ))}
             </div>
+            {editando && mats.some((m) => m.id === editando.id) ? (
+              <form className="fila" onSubmit={guardarMateria}>
+                <input className="entrada" value={editando.nombre} maxLength={60} aria-label="Nombre de la materia"
+                  onChange={(e) => setEditando({ ...editando, nombre: e.target.value })} />
+                <select className="entrada corta" value={editando.color} aria-label="Color de la materia a editar"
+                  onChange={(e) => setEditando({ ...editando, color: e.target.value })}>
+                  {COLORES.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+                <button className="btn chico">Guardar</button>
+                <button type="button" className="btn chico sec" onClick={() => setEditando(null)}>Cancelar</button>
+                <button type="button" className="btn chico sec" onClick={() => borrarMateria(editando)}>Borrar materia</button>
+              </form>
+            ) : null}
             <form className="fila" onSubmit={(e) => crearMateria(c, e)}>
               <input className="entrada" value={f.nombre} maxLength={60} placeholder="Nueva materia" aria-label={`Nombre de la materia nueva de ${c.nombre}`}
                 onChange={(e) => setNuevaMateria({ ...nuevaMateria, [c.id]: { ...f, nombre: e.target.value } })} />
