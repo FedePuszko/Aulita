@@ -6,14 +6,15 @@ export type MateriaAbierta = { id: string; nombre: string; color: string; curso:
 type Tarea = { id: string; titulo: string; estado: "borrador" | "publicada"; fecha_limite: string | null; xp: number; bimestre: number; con_nota: boolean };
 type Criterio = { nombre: string; peso: string; descripcion: string };
 type Form = {
-  id?: string; titulo: string; consigna: string; conNota: boolean; obligatoria: boolean; fecha: string;
+  id?: string; publicada?: boolean; conEntregas?: boolean; titulo: string; consigna: string; conNota: boolean; obligatoria: boolean; fecha: string;
   duracion: string; bimestre: string; xp: string; items: string[]; criterios: Criterio[];
 };
 const XP = [0, 50, 100, 150, 200];
 const vacio = (): Form => ({ titulo: "", consigna: "", conNota: true, obligatoria: true, fecha: "", duracion: "semanal", bimestre: "4", xp: "100", items: [], criterios: [] });
 
 // Mensajes de la base que se pueden mostrar tal cual (son nuestros). El resto se reemplaza por uno genérico.
-const CONOCIDOS = ["Falta la fecha límite", "Los pesos de la rúbrica tienen que sumar 100", "La tarea ya está publicada", "Sin permiso"];
+const CONOCIDOS = ["Falta la fecha límite", "Los pesos de la rúbrica tienen que sumar 100", "La tarea ya está publicada", "Sin permiso",
+  "La tarea ya tiene entregas: no se puede eliminar", "Con entregas solo se puede cambiar título, consigna y fecha límite"];
 const mensaje = (e: { message: string } | null, generico: string) => (e && CONOCIDOS.some((c) => e.message.includes(c)) ? e.message : generico);
 
 export const sumaPesos = (c: Criterio[]) => c.reduce((a, x) => a + (parseInt(x.peso, 10) || 0), 0);
@@ -35,7 +36,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     if (!x.titulo.trim()) return "Escribí el título de la tarea.";
     if (x.items.some((i) => !i.trim())) return "Hay ítems del checklist vacíos: completalos o quitalos.";
     if (x.criterios.some((c) => !c.nombre.trim() || !(parseInt(c.peso, 10) >= 1 && parseInt(c.peso, 10) <= 100))) return "Cada criterio necesita un nombre y un peso de 1 a 100.";
-    if (publicar && !x.fecha) return "Para publicar hace falta la fecha límite.";
+    if (publicar && !x.fecha) return x.publicada ? "Una tarea publicada necesita su fecha límite." : "Para publicar hace falta la fecha límite.";
     if (publicar && x.criterios.length > 0 && sumaPesos(x.criterios) !== 100) return `Los pesos de la rúbrica suman ${sumaPesos(x.criterios)}: tienen que sumar 100.`;
     return "";
   }
@@ -49,8 +50,14 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     ]);
     const x = d.data as null | { id: string; titulo: string; consigna: string; con_nota: boolean; obligatoria: boolean; fecha_limite: string | null; duracion: string; bimestre: number; xp: number };
     if (d.error || it.error || cr.error || !x) return setMsg({ t: "error", x: "No se pudo abrir la tarea para editarla." });
+    let conEntregas = false;
+    if (t.estado === "publicada") {
+      const en = await supabase!.from("tarea_entregas").select("id").eq("tarea_id", t.id).limit(1);
+      if (en.error) return setMsg({ t: "error", x: "No se pudo abrir la tarea para editarla." });
+      conEntregas = (en.data ?? []).length > 0;
+    }
     setF({
-      id: x.id, titulo: x.titulo, consigna: x.consigna, conNota: x.con_nota, obligatoria: x.obligatoria, fecha: x.fecha_limite ?? "",
+      id: x.id, publicada: t.estado === "publicada", conEntregas, titulo: x.titulo, consigna: x.consigna, conNota: x.con_nota, obligatoria: x.obligatoria, fecha: x.fecha_limite ?? "",
       duracion: x.duracion, bimestre: String(x.bimestre), xp: String(x.xp),
       items: ((it.data ?? []) as { texto: string }[]).map((i) => i.texto),
       criterios: ((cr.data ?? []) as { nombre: string; peso: number; descripcion: string }[]).map((c) => ({ nombre: c.nombre, peso: String(c.peso), descripcion: c.descripcion })),
@@ -59,7 +66,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
 
   async function guardar(publicar: boolean) {
     if (!f) return;
-    const e = errorForm(f, publicar);
+    const e = errorForm(f, publicar || !!f.publicada);
     if (e) return setMsg({ t: "error", x: e });
     setOcupado(true); setMsg(null);
     const datos = {
@@ -71,7 +78,11 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     const r = f.id
       ? await supabase!.rpc("editar_tarea", { p_tarea: f.id, ...datos })
       : await supabase!.rpc("crear_tarea", { p_materia: materia.id, ...datos });
-    if (r.error) { setOcupado(false); return setMsg({ t: "error", x: "No se pudo guardar la tarea. Revisá los datos." }); }
+    if (r.error) { setOcupado(false); return setMsg({ t: "error", x: mensaje(r.error, "No se pudo guardar la tarea. Revisá los datos.") }); }
+    if (f.publicada) {
+      setOcupado(false); setF(null); setMsg({ t: "ok", x: "Tarea actualizada. Si cambiaste el título, la consigna o la fecha, los estudiantes reciben un aviso." });
+      return cargar();
+    }
     const idTarea = f.id ?? (r.data as string);
     if (publicar) {
       const p = await supabase!.rpc("publicar_tarea", { p_tarea: idTarea });
@@ -89,9 +100,11 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     await cargar();
   }
   async function eliminar(t: Tarea) {
-    if (!confirm(`¿Eliminar el borrador "${t.titulo}"?`)) return;
-    const r = await supabase!.from("tareas").delete().eq("id", t.id);
-    setMsg(r.error ? { t: "error", x: "No se pudo eliminar." } : { t: "ok", x: "Borrador eliminado." });
+    const borrador = t.estado === "borrador";
+    if (!confirm(borrador ? `¿Eliminar el borrador "${t.titulo}"?`
+      : `¿Eliminar la tarea publicada "${t.titulo}"? Los estudiantes dejan de verla. Solo se puede si nadie entregó. No se puede deshacer.`)) return;
+    const r = await supabase!.rpc("eliminar_tarea", { p_tarea: t.id });
+    setMsg(r.error ? { t: "error", x: mensaje(r.error, "No se pudo eliminar.") } : { t: "ok", x: borrador ? "Borrador eliminado." : "Tarea eliminada." });
     await cargar();
   }
 
@@ -114,19 +127,19 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
                 <b>{t.titulo}</b> <em className={`chip ${t.estado === "publicada" ? "aprobado" : "pendiente"}`}>{t.estado}</em><br />
                 <small className="suave">{t.bimestre}.º bimestre · {t.fecha_limite ? `vence ${t.fecha_limite.split("-").reverse().join("/")}` : "sin fecha"} · {t.xp} XP · {t.con_nota ? "con nota" : "sin nota"}</small>
               </span>
-              {t.estado === "borrador" ? (
-                <span className="acciones">
-                  <button className="btn chico sec" onClick={() => editar(t)}>Editar</button>
-                  <button className="btn chico" onClick={() => publicar(t)}>Publicar</button>
-                  <button className="btn chico sec" onClick={() => eliminar(t)}>Eliminar</button>
-                </span>
-              ) : null}
+              <span className="acciones">
+                <button className="btn chico sec" onClick={() => editar(t)}>Editar</button>
+                {t.estado === "borrador" ? <button className="btn chico" onClick={() => publicar(t)}>Publicar</button> : null}
+                <button className="btn chico sec" onClick={() => eliminar(t)}>Eliminar</button>
+              </span>
             </div>
           ))}
         </>
       ) : (
         <form onSubmit={(e: FormEvent) => e.preventDefault()} noValidate>
           <h2>{f.id ? "Editar tarea" : "Nueva tarea"}</h2>
+          {f.conEntregas ? <Aviso tipo="info">Esta tarea ya tiene entregas: solo se pueden cambiar el título, la consigna y la fecha límite. Lo demás queda fijo para no perder lo que ya entregaron y se corrigió.</Aviso>
+            : f.publicada ? <Aviso tipo="info">Esta tarea ya está publicada. Si cambiás el título, la consigna o la fecha, los estudiantes reciben un aviso.</Aviso> : null}
           <Campo etiqueta="Título" valor={f.titulo} onCambio={(v) => set({ titulo: v })} max={80} />
           <label className="campo"><span>Consigna</span>
             <textarea className="entrada" rows={4} maxLength={4000} value={f.consigna} onChange={(e) => set({ consigna: e.target.value })} />
@@ -135,38 +148,44 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
             <label className="campo"><span>Fecha límite</span>
               <input className="entrada" type="date" value={f.fecha} onChange={(e) => set({ fecha: e.target.value })} /></label>
             <label className="campo"><span>Bimestre</span>
-              <select className="entrada corta" value={f.bimestre} onChange={(e) => set({ bimestre: e.target.value })}>{[1, 2, 3, 4].map((b) => <option key={b}>{b}</option>)}</select></label>
+              <select className="entrada corta" disabled={!!f.conEntregas} value={f.bimestre} onChange={(e) => set({ bimestre: e.target.value })}>{[1, 2, 3, 4].map((b) => <option key={b}>{b}</option>)}</select></label>
             <label className="campo"><span>Duración</span>
-              <select className="entrada corta" value={f.duracion} onChange={(e) => set({ duracion: e.target.value })}>{["semanal", "mensual", "bimestral"].map((b) => <option key={b}>{b}</option>)}</select></label>
+              <select className="entrada corta" disabled={!!f.conEntregas} value={f.duracion} onChange={(e) => set({ duracion: e.target.value })}>{["semanal", "mensual", "bimestral"].map((b) => <option key={b}>{b}</option>)}</select></label>
             <label className="campo"><span>XP</span>
-              <select className="entrada corta" value={f.xp} onChange={(e) => set({ xp: e.target.value })}>{XP.map((b) => <option key={b}>{b}</option>)}</select></label>
+              <select className="entrada corta" disabled={!!f.conEntregas} value={f.xp} onChange={(e) => set({ xp: e.target.value })}>{XP.map((b) => <option key={b}>{b}</option>)}</select></label>
           </div>
-          <label className="check"><input type="checkbox" checked={f.conNota} onChange={(e) => set({ conNota: e.target.checked })} /> Lleva nota</label>
-          <label className="check"><input type="checkbox" checked={f.obligatoria} onChange={(e) => set({ obligatoria: e.target.checked })} /> Es obligatoria</label>
+          <label className="check"><input type="checkbox" disabled={!!f.conEntregas} checked={f.conNota} onChange={(e) => set({ conNota: e.target.checked })} /> Lleva nota</label>
+          <label className="check"><input type="checkbox" disabled={!!f.conEntregas} checked={f.obligatoria} onChange={(e) => set({ obligatoria: e.target.checked })} /> Es obligatoria</label>
 
           <h2>Checklist <small className="suave">(opcional, hasta 20)</small></h2>
           {f.items.map((it, i) => (
             <div className="fila" key={i}>
-              <input className="entrada" value={it} maxLength={120} aria-label={`Ítem ${i + 1}`} onChange={(e) => set({ items: f.items.map((x, j) => (j === i ? e.target.value : x)) })} />
-              <button type="button" className="btn chico sec" onClick={() => set({ items: f.items.filter((_, j) => j !== i) })} aria-label={`Quitar ítem ${i + 1}`}>Quitar</button>
+              <input className="entrada" disabled={!!f.conEntregas} value={it} maxLength={120} aria-label={`Ítem ${i + 1}`} onChange={(e) => set({ items: f.items.map((x, j) => (j === i ? e.target.value : x)) })} />
+              {f.conEntregas ? null : <button type="button" className="btn chico sec" onClick={() => set({ items: f.items.filter((_, j) => j !== i) })} aria-label={`Quitar ítem ${i + 1}`}>Quitar</button>}
             </div>
           ))}
-          {f.items.length < 20 ? <button type="button" className="btn chico sec" onClick={() => set({ items: [...f.items, ""] })}>Agregar ítem</button> : null}
+          {f.items.length < 20 && !f.conEntregas ? <button type="button" className="btn chico sec" onClick={() => set({ items: [...f.items, ""] })}>Agregar ítem</button> : null}
 
           <h2>Rúbrica <small className="suave">(opcional, hasta 10 criterios; los pesos suman 100)</small></h2>
           {f.criterios.map((c, i) => (
             <div className="fila" key={i}>
-              <input className="entrada" value={c.nombre} maxLength={60} placeholder="Criterio" aria-label={`Criterio ${i + 1}`} onChange={(e) => set({ criterios: f.criterios.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)) })} />
-              <input className="entrada corta" value={c.peso} inputMode="numeric" maxLength={3} placeholder="Peso" aria-label={`Peso del criterio ${i + 1}`} style={{ width: 70 }}
+              <input className="entrada" disabled={!!f.conEntregas} value={c.nombre} maxLength={60} placeholder="Criterio" aria-label={`Criterio ${i + 1}`} onChange={(e) => set({ criterios: f.criterios.map((x, j) => (j === i ? { ...x, nombre: e.target.value } : x)) })} />
+              <input className="entrada corta" disabled={!!f.conEntregas} value={c.peso} inputMode="numeric" maxLength={3} placeholder="Peso" aria-label={`Peso del criterio ${i + 1}`} style={{ width: 70 }}
                 onChange={(e) => set({ criterios: f.criterios.map((x, j) => (j === i ? { ...x, peso: e.target.value.replace(/\D/g, "") } : x)) })} />
-              <button type="button" className="btn chico sec" onClick={() => set({ criterios: f.criterios.filter((_, j) => j !== i) })} aria-label={`Quitar criterio ${i + 1}`}>Quitar</button>
+              {f.conEntregas ? null : <button type="button" className="btn chico sec" onClick={() => set({ criterios: f.criterios.filter((_, j) => j !== i) })} aria-label={`Quitar criterio ${i + 1}`}>Quitar</button>}
             </div>
           ))}
-          {f.criterios.length < 10 ? <button type="button" className="btn chico sec" onClick={() => set({ criterios: [...f.criterios, { nombre: "", peso: "", descripcion: "" }] })}>Agregar criterio</button> : null}
+          {f.criterios.length < 10 && !f.conEntregas ? <button type="button" className="btn chico sec" onClick={() => set({ criterios: [...f.criterios, { nombre: "", peso: "", descripcion: "" }] })}>Agregar criterio</button> : null}
           {f.criterios.length > 0 ? <p className={total === 100 ? "suave" : "err"} role="status">Suma de pesos: {total} de 100</p> : null}
 
-          <button type="button" className="btn" disabled={ocupado} onClick={() => guardar(true)}>{ocupado ? "Un momento…" : "Guardar y publicar"}</button>
-          <button type="button" className="btn sec" disabled={ocupado} onClick={() => guardar(false)}>Guardar como borrador</button>
+          {f.publicada ? (
+            <button type="button" className="btn" disabled={ocupado} onClick={() => guardar(false)}>{ocupado ? "Un momento…" : "Guardar cambios"}</button>
+          ) : (
+            <>
+              <button type="button" className="btn" disabled={ocupado} onClick={() => guardar(true)}>{ocupado ? "Un momento…" : "Guardar y publicar"}</button>
+              <button type="button" className="btn sec" disabled={ocupado} onClick={() => guardar(false)}>Guardar como borrador</button>
+            </>
+          )}
           <button type="button" className="btn sec" disabled={ocupado} onClick={() => { setF(null); setMsg(null); }}>Cancelar</button>
         </form>
       )}

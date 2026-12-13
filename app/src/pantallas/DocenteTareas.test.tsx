@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const rpcs: [string, Record<string, unknown>][] = [];
-const borrados: string[] = [];
 let errorCrear: object | null = null;
 let errorPublicar: { message: string } | null = null;
+let errorEliminar: { message: string } | null = null;
+let entregas: object[] = [];
 let tareas: object[] = [];
 let detalle: object | null = null;
 let items: object[] = [];
@@ -20,14 +21,15 @@ vi.mock("../lib/supabase", () => ({
       select: () => ({ eq: () => ({
         order: async () => ({ data: t === "tareas" ? tareas : t === "tarea_items" ? items : criterios, error: null }),
         maybeSingle: async () => ({ data: detalle, error: null }),
+        limit: async () => ({ data: entregas, error: null }),
       }) }),
-      delete: () => ({ eq: async (_c: string, id: string) => { borrados.push(id); return { error: null }; } }),
     }),
     rpc: async (n: string, a: Record<string, unknown>) => {
       rpcs.push([n, a]);
       if (n === "editar_tarea") return { data: null, error: errorCrear };
       if (n === "crear_tarea") return { data: errorCrear ? null : "t-nueva", error: errorCrear };
       if (n === "publicar_tarea") return { data: null, error: errorPublicar };
+      if (n === "eliminar_tarea") return { data: null, error: errorEliminar };
       return { data: null, error: null };
     },
   },
@@ -55,9 +57,9 @@ async function llenarBasico(el: HTMLElement) {
 }
 
 describe("pantalla de tareas del docente", () => {
-  beforeEach(() => { rpcs.length = 0; borrados.length = 0; errorCrear = null; errorPublicar = null; document.body.innerHTML = ""; tareas = []; detalle = null; items = []; criterios = []; });
+  beforeEach(() => { rpcs.length = 0; errorCrear = null; errorPublicar = null; errorEliminar = null; entregas = []; document.body.innerHTML = ""; tareas = []; detalle = null; items = []; criterios = []; });
 
-  it("lista las tareas con estado y datos, y solo los borradores se publican o eliminan", async () => {
+  it("lista las tareas con estado y datos; solo los borradores se publican, y todas se editan o eliminan", async () => {
     tareas = [
       { id: "a", titulo: "TP1", estado: "publicada", fecha_limite: "2026-12-18", xp: 150, bimestre: 4, con_nota: true },
       { id: "b", titulo: "TP2", estado: "borrador", fecha_limite: null, xp: 0, bimestre: 4, con_nota: false },
@@ -66,7 +68,7 @@ describe("pantalla de tareas del docente", () => {
     expect(el.textContent).toContain("vence 18/12/2026");
     expect(el.textContent).toContain("sin fecha");
     expect(boton(el, "Publicar")).toBeTruthy(); expect(boton(el, "Eliminar")).toBeTruthy();
-    expect(el.querySelectorAll("button").length).toBe(5); // Volver, Nueva tarea, Editar, Publicar, Eliminar
+    expect(el.querySelectorAll("button").length).toBe(7); // Volver, Nueva tarea, (Editar, Eliminar) de la publicada, (Editar, Publicar, Eliminar) del borrador
   });
   it("no guarda sin título", async () => {
     const el = await montar();
@@ -124,7 +126,8 @@ describe("pantalla de tareas del docente", () => {
     vi.stubGlobal("confirm", () => true);
     const el = await montar();
     await clic(boton(el, "Publicar")); expect(rpcs).toEqual([["publicar_tarea", { p_tarea: "b" }]]);
-    await clic(boton(el, "Eliminar")); expect(borrados).toEqual(["b"]);
+    await clic(boton(el, "Eliminar")); expect(rpcs[1]).toEqual(["eliminar_tarea", { p_tarea: "b" }]);
+    expect(el.textContent).toContain("Borrador eliminado");
   });
   it("editar un borrador abre el formulario con sus datos, y guardar llama a editar_tarea", async () => {
     tareas = [{ id: "b", titulo: "TP2", estado: "borrador", fecha_limite: "2026-12-30", xp: 50, bimestre: 3, con_nota: false }];
@@ -155,10 +158,77 @@ describe("pantalla de tareas del docente", () => {
     expect(rpcs.map((r) => r[0])).toEqual(["editar_tarea", "publicar_tarea"]);
     expect(rpcs[1][1]).toEqual({ p_tarea: "b" });
   });
-  it("las tareas publicadas no tienen botón Editar", async () => {
-    tareas = [{ id: "a", titulo: "TP1", estado: "publicada", fecha_limite: "2026-12-18", xp: 150, bimestre: 4, con_nota: true }];
+  const publicada = (extra: object = {}) => {
+    tareas = [{ id: "p", titulo: "TP1", estado: "publicada", fecha_limite: "2026-12-18", xp: 150, bimestre: 4, con_nota: true }];
+    detalle = { id: "p", titulo: "TP1", consigna: "Hacer", con_nota: true, obligatoria: true, fecha_limite: "2026-12-18", duracion: "semanal", bimestre: 4, xp: 150, ...extra };
+    items = [{ texto: "Uno" }]; criterios = [{ nombre: "Funciona", peso: 100, descripcion: "" }];
+  };
+  it("una tarea publicada sin entregas se edita entera, sin botón de publicar", async () => {
+    publicada();
     const el = await montar();
-    expect([...el.querySelectorAll("button")].some((b) => b.textContent === "Editar")).toBe(false);
+    await clic(boton(el, "Editar"));
+    expect(el.textContent).toContain("ya está publicada");
+    expect(el.textContent).not.toContain("ya tiene entregas");
+    expect((campo(el, "Ítem 1") as HTMLInputElement).disabled).toBe(false);
+    expect([...el.querySelectorAll("button")].some((b) => b.textContent === "Guardar y publicar")).toBe(false);
+    await act(async () => { escribir(el.querySelector("label.campo input")!, "TP1 corregido"); });
+    await clic(boton(el, "Guardar cambios"));
+    expect(rpcs.map((r) => r[0])).toEqual(["editar_tarea"]);
+    expect(rpcs[0][1]).toMatchObject({ p_tarea: "p", p_titulo: "TP1 corregido", p_xp: 150, p_items: ["Uno"] });
+    expect(el.textContent).toContain("Tarea actualizada");
+  });
+  it("con entregas bloquea checklist, rúbrica, XP, bimestre y nota; deja título, consigna y fecha", async () => {
+    publicada(); entregas = [{ id: "e1" }];
+    const el = await montar();
+    await clic(boton(el, "Editar"));
+    expect(el.textContent).toContain("ya tiene entregas");
+    expect((campo(el, "Ítem 1") as HTMLInputElement).disabled).toBe(true);
+    expect((campo(el, "Criterio 1") as HTMLInputElement).disabled).toBe(true);
+    expect((campo(el, "Peso del criterio 1") as HTMLInputElement).disabled).toBe(true);
+    expect(el.querySelectorAll("select:disabled").length).toBe(3);
+    expect([...el.querySelectorAll('input[type="checkbox"]')].every((c) => (c as HTMLInputElement).disabled)).toBe(true);
+    for (const x of ["Quitar ítem 1", "Quitar criterio 1", "Agregar ítem", "Agregar criterio"]) {
+      expect([...el.querySelectorAll("button")].some((b) => b.textContent === x || b.getAttribute("aria-label") === x)).toBe(false);
+    }
+    expect((el.querySelector("label.campo input") as HTMLInputElement).disabled).toBe(false);
+    expect((el.querySelector('input[type="date"]') as HTMLInputElement).disabled).toBe(false);
+    await act(async () => { escribir(el.querySelector("label.campo input")!, "TP1 v2"); });
+    await clic(boton(el, "Guardar cambios"));
+    expect(rpcs).toHaveLength(1);
+    expect(rpcs[0][1]).toMatchObject({ p_tarea: "p", p_titulo: "TP1 v2", p_xp: 150, p_items: ["Uno"], p_criterios: [{ nombre: "Funciona", peso: 100, descripcion: "" }] });
+  });
+  it("una publicada no se guarda sin fecha límite", async () => {
+    publicada({ fecha_limite: null });
+    const el = await montar();
+    await clic(boton(el, "Editar")); await clic(boton(el, "Guardar cambios"));
+    expect(el.textContent).toContain("necesita su fecha límite");
+    expect(rpcs).toEqual([]);
+  });
+  it("si la base rechaza el cambio, muestra el motivo y no dice que se guardó", async () => {
+    publicada(); errorCrear = { message: "Con entregas solo se puede cambiar título, consigna y fecha límite" };
+    const el = await montar();
+    await clic(boton(el, "Editar")); await clic(boton(el, "Guardar cambios"));
+    expect(el.textContent).toContain("Con entregas solo se puede cambiar");
+    expect(el.textContent).not.toContain("Tarea actualizada");
+  });
+  it("eliminar una publicada pide confirmación; si nadie entregó la elimina", async () => {
+    publicada();
+    const textos: string[] = [];
+    vi.stubGlobal("confirm", (m: string) => { textos.push(m); return textos.length > 1; });
+    const el = await montar();
+    await clic(boton(el, "Eliminar")); expect(rpcs).toEqual([]);
+    await clic(boton(el, "Eliminar"));
+    expect(textos[0]).toContain("publicada");
+    expect(rpcs).toEqual([["eliminar_tarea", { p_tarea: "p" }]]);
+    expect(el.textContent).toContain("Tarea eliminada");
+  });
+  it("eliminar una tarea con entregas muestra por qué no se puede", async () => {
+    publicada(); errorEliminar = { message: "La tarea ya tiene entregas: no se puede eliminar" };
+    vi.stubGlobal("confirm", () => true);
+    const el = await montar();
+    await clic(boton(el, "Eliminar"));
+    expect(el.textContent).toContain("ya tiene entregas");
+    expect(el.textContent).not.toContain("Tarea eliminada");
   });
   it("si no se puede abrir la tarea muestra un error y no abre el formulario", async () => {
     tareas = [{ id: "b", titulo: "TP2", estado: "borrador", fecha_limite: null, xp: 0, bimestre: 4, con_nota: true }];

@@ -32,7 +32,7 @@ React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privad
 - [x] Alta e ingreso del estudiante (probado con Supabase real)
 - [x] Aprobación de ingresos, desbloqueo y reinicio de PIN (docente)
 - [x] Crear cursos y materias desde la app (docente)
-- [x] Materias y tareas con checklist y rúbrica, editar, publicar y eliminar borradores (docente)
+- [x] Materias y tareas con checklist y rúbrica, editar y eliminar tareas, también las ya publicadas (docente)
 - [ ] Entrega de hasta 3 archivos por tarea (estudiante)
 - [ ] Corrección con rúbrica, nota y devolución (docente)
 - [ ] Comentarios privados por tarea
@@ -70,7 +70,7 @@ Uso público o abierto · fotos de los usuarios · publicación en tiendas de ap
 
 ```
 supabase/
-  migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso, 0004 crear curso, 0005 crear tarea, 0006 editar tarea
+  migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso, 0004 crear curso, 0005 crear tarea, 0006 editar tarea, 0007 tareas publicadas
   functions/    ingreso/  Edge Function: alta, entrar, cambiar PIN, reiniciar PIN
 app/            la app (React + Vite + PWA)
   tests/        pruebas de acceso indebido y del ingreso
@@ -82,9 +82,9 @@ mockups/        capturas de las pantallas de la etapa 1
 
 | Qué prueba | Comando | Requiere |
 |---|---|---|
-| Base de datos y permisos (447 casos) | `python3 supabase/tests/pruebas.py` | PostgreSQL 16 instalado |
+| Base de datos y permisos (505 casos) | `python3 supabase/tests/pruebas.py` | PostgreSQL 16 instalado |
 | Función de ingreso (19 casos) | `node --test supabase/tests/ingreso.test.mjs` | Node 22.18 o más nuevo |
-| App: cliente y panel docente (28 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
+| App: cliente y panel docente (33 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
 
 Las pruebas automáticas de la base usan una imitación mínima de Supabase. El ingreso completo ya se probó a mano en un proyecto real; falta repetir las pruebas de permisos de la etapa 1 allí.
 
