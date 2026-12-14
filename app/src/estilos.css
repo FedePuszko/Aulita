@@ -42,3 +42,11 @@ h2 { font-size: 1.05rem; margin: 20px 0 8px; }
 .check { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-weight: 600; }
 textarea.entrada { width: 100%; resize: vertical; }
 @media (min-width: 900px) { .marco { max-width: 760px; } }
+.filtros { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0; }
+.filtro { font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer; padding: 4px 10px; color: var(--tinta); background: var(--du); border: 2px solid var(--tinta); border-radius: 4px; }
+.filtro.on { background: var(--li2); color: #fff; }
+.tarea { display: block; width: 100%; text-align: left; font: inherit; color: var(--tinta); cursor: pointer; margin: 0 0 8px; padding: 10px 12px; background: #FFFAF6; border: 2px solid var(--tinta); border-radius: 6px; box-shadow: 3px 3px 0 var(--li2); }
+.tarea-t, .tarea-d { display: block; }
+.mat.etq { cursor: default; display: inline-block; }
+.chip.entregada { background: var(--info); } .chip.completa { background: var(--ok); } .chip.a_corregir { background: var(--err); }
+.consigna { white-space: pre-wrap; overflow-wrap: anywhere; }
