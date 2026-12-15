@@ -3,6 +3,7 @@ import { reiniciarPin } from "../lib/ingreso";
 import { CLAVE_ANON, URL_SUPABASE, supabase } from "../lib/supabase";
 import { useSesion } from "../sesion";
 import { Aviso, Marco } from "./Marco";
+import { DocenteAnuncios, type CursoAnuncios } from "./DocenteAnuncios";
 import { DocenteTareas, type MateriaAbierta } from "./DocenteTareas";
 
 type Alumno = { id: string; apodo: string; estado: "pendiente" | "aprobado" | "baja"; curso_id: string };
@@ -14,6 +15,7 @@ export function Docente() {
   const { salir } = useSesion();
   const [alumnos, setAlumnos] = useState<Alumno[]>([]); const [cursos, setCursos] = useState<Curso[]>([]); const [materias, setMaterias] = useState<Materia[]>([]);
   const [abierta, setAbierta] = useState<MateriaAbierta | null>(null);
+  const [anuncios, setAnuncios] = useState<CursoAnuncios | null>(null);
   const [nuevoCurso, setNuevoCurso] = useState(""); const [nuevaMateria, setNuevaMateria] = useState<Record<string, { nombre: string; color: string }>>({});
   const [editando, setEditando] = useState<{ id: string; nombre: string; color: string } | null>(null);
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
@@ -95,6 +97,7 @@ export function Docente() {
     setMsg(r.error ? { t: "error", x: "No se pudo desbloquear." } : { t: "ok", x: `${a.apodo} desbloqueado.` });
   }
 
+  if (anuncios) return <DocenteAnuncios curso={anuncios} onVolver={() => setAnuncios(null)} />;
   if (abierta) return <DocenteTareas materia={abierta} onVolver={() => { setAbierta(null); void cargar(); }} />;
 
   return (
@@ -110,7 +113,7 @@ export function Docente() {
         const f = nuevaMateria[c.id] ?? { nombre: "", color: "lila" };
         return (
           <div className="curso" key={c.id}>
-            <div className="fila"><b>{c.nombre}</b><button className="btn chico" onClick={() => codigo(c)}>Generar código</button></div>
+            <div className="fila"><b>{c.nombre}</b><span><button className="btn chico sec" onClick={() => setAnuncios({ id: c.id, nombre: c.nombre, materias: mats.map((m) => ({ id: m.id, nombre: m.nombre })) })}>Anuncios</button> <button className="btn chico" onClick={() => codigo(c)}>Generar código</button></span></div>
             <div className="materias">
               {mats.length === 0 ? <span className="suave">Sin materias todavía.</span> : mats.map((m) => (
                 <span className="matfila" key={m.id}>

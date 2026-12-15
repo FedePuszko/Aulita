@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { Aviso, Campo, Marco } from "./Marco";
 import { DocenteEntregas } from "./DocenteEntregas";
+import { DocenteNotas } from "./DocenteNotas";
 
 export type MateriaAbierta = { id: string; nombre: string; color: string; curso: string };
 type Tarea = { id: string; titulo: string; estado: "borrador" | "publicada"; fecha_limite: string | null; xp: number; bimestre: number; con_nota: boolean };
@@ -27,6 +28,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
   const [ocupado, setOcupado] = useState(false);
   const [porCorregir, setPorCorregir] = useState<Record<string, number>>({});
   const [verEntregas, setVerEntregas] = useState<Tarea | null>(null);
+  const [verNotas, setVerNotas] = useState(false);
 
   const cargar = useCallback(async () => {
     const r = await supabase!.from("tareas").select("id,titulo,estado,fecha_limite,xp,bimestre,con_nota").eq("materia_id", materia.id).order("fecha_limite");
@@ -120,6 +122,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     await cargar();
   }
 
+  if (verNotas) return <DocenteNotas materia={materia} onVolver={() => setVerNotas(false)} />;
   if (verEntregas) return <DocenteEntregas tarea={verEntregas} materia={materia} onVolver={() => { setVerEntregas(null); void cargar(); }} />;
 
   const set = (parcial: Partial<Form>) => setF({ ...f!, ...parcial });
@@ -129,6 +132,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     <Marco titulo={materia.nombre}>
       <p className="suave">{materia.curso}</p>
       <button className="btn chico sec" onClick={onVolver}>← Volver al panel</button>
+      <button className="btn chico" onClick={() => setVerNotas(true)}>Notas de la materia</button>
       {msg ? <Aviso tipo={msg.t}>{msg.x}</Aviso> : null}
 
       {!f ? (

@@ -166,6 +166,12 @@ describe("estudiante: detalle y entrega de una tarea", () => {
     expect(el.querySelector('input[type="file"]')).toBeTruthy();
     expect(boton(el, "Entregar")).toBeTruthy();
   });
+  it("al final de la tarea está el hilo privado con el profe", async () => {
+    datos.tarea_comentarios = [{ id: "k1", tarea_id: "t1", estudiante_id: "u1", de: "profe", texto: "Cualquier duda, escribime", creado_en: new Date().toISOString() }];
+    const el = await abrir("TP Herencia");
+    expect(el.textContent).toContain("Comentarios privados"); expect(el.textContent).toContain("Cualquier duda, escribime"); expect(el.textContent).toContain("Tu profe");
+    expect(el.querySelector('textarea[aria-label="Nuevo comentario"]')).toBeTruthy();
+  });
   it("la consigna se muestra como texto, no como HTML", async () => {
     datos.tareas = [{ ...tareaBase, consigna: "<img src=x onerror=alert(1)><b>hola</b>" }];
     const el = await abrir("TP Herencia");

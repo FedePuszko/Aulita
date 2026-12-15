@@ -245,6 +245,16 @@ describe("docente: corregir una entrega", () => {
     const el = await montarCorreccion();
     expect(el.querySelector(".consigna img")).toBeNull();
   });
+  it("muestra el hilo privado de ese estudiante en esa tarea", async () => {
+    datos.tarea_entregas = [{ ...entrega, estudiante_id: "u1" }];
+    datos.tarea_comentarios = [
+      { id: "k1", tarea_id: "t1", estudiante_id: "u1", de: "estudiante", texto: "Una duda", creado_en: new Date().toISOString() },
+      { id: "k2", tarea_id: "t1", estudiante_id: "u2", de: "estudiante", texto: "De otro estudiante", creado_en: new Date().toISOString() },
+    ];
+    const el = await montarCorreccion();
+    expect(el.textContent).toContain("Comentarios privados"); expect(el.textContent).toContain("Una duda");
+    expect(el.textContent).not.toContain("De otro estudiante"); expect(el.textContent).toContain("luna");
+  });
   it("si la entrega no se puede abrir muestra un error y deja volver", async () => {
     datos.tarea_entregas = [];
     const el = await montarCorreccion();

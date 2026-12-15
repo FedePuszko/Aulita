@@ -35,9 +35,9 @@ React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privad
 - [x] Materias y tareas con checklist y rúbrica, editar y eliminar tareas, también las ya publicadas (docente)
 - [x] Ver las tareas publicadas, con filtros por estado, y entregar hasta 3 archivos (estudiante)
 - [x] Entregas de cada tarea y corrección con rúbrica, nota y devolución (docente)
-- [ ] Comentarios privados por tarea
-- [ ] Notas por bimestre y final
-- [ ] Anuncios y campana de avisos
+- [x] Comentarios privados por tarea
+- [x] Notas por bimestre y final
+- [x] Anuncios y campana de avisos
 
 ### Etapa 2 · Calendario y asistencias
 - [ ] Calendario del curso
@@ -84,7 +84,7 @@ mockups/        capturas de las pantallas de la etapa 1
 |---|---|---|
 | Base de datos y permisos (505 casos) | `python3 supabase/tests/pruebas.py` | PostgreSQL 16 instalado |
 | Función de ingreso (19 casos) | `node --test supabase/tests/ingreso.test.mjs` | Node 22.18 o más nuevo |
-| App: cliente, docente y estudiante (99 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
+| App: cliente, docente y estudiante (156 casos) | `cd app && npm install && npm test` | Node 20 o más nuevo |
 
 Las pruebas automáticas de la base usan una imitación mínima de Supabase. El ingreso completo ya se probó a mano en un proyecto real; falta repetir las pruebas de permisos de la etapa 1 allí.
 

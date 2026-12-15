@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ETIQUETA, EXTENSIONES, MAX_ARCHIVOS, estadoDe, fechaCorta, nombreSeguro, tamano, validarArchivos, vencida } from "../lib/entregas";
 import { supabase } from "../lib/supabase";
+import { Comentarios } from "./Comentarios";
 import { Aviso, Marco } from "./Marco";
 
 type Detalle = { id: string; titulo: string; consigna: string; fecha_limite: string | null; duracion: string; bimestre: number; xp: number; con_nota: boolean; obligatoria: boolean };
@@ -140,6 +141,8 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
           <button className="btn" disabled={ocupado} onClick={entregar}>{ocupado ? "Enviando…" : estado === "a_corregir" ? "Entregar de nuevo" : "Entregar"}</button>
         </>
       ) : null}
+
+      <Comentarios tareaId={id} esProfe={false} />
     </Marco>
   );
 }

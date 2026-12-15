@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { argumentosCorreccion, errorCorreccion, ETIQUETA_NIVEL, leerNota, MAX_DEVOLUCION, NIVELES, notaSugerida, type Niveles } from "../lib/correccion";
 import { ETIQUETA, estadoDe } from "../lib/entregas";
 import { supabase } from "../lib/supabase";
+import { Comentarios } from "./Comentarios";
 import { Aviso, Marco } from "./Marco";
 import type { TareaCorregible } from "./DocenteEntregas";
 
-type Entrega = { id: string; estado: string; envio: number; checks: string[]; nota: number | null; devolucion: string | null; xp_otorgado: number };
+type Entrega = { id: string; estudiante_id?: string; estado: string; envio: number; checks: string[]; nota: number | null; devolucion: string | null; xp_otorgado: number };
 type Criterio = { id: string; nombre: string; peso: number; descripcion: string };
 type Item = { id: string; texto: string };
 type Archivo = { archivo: string; nombre: string | null; envio: number };
@@ -28,7 +29,7 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
 
   const cargar = useCallback(async () => {
     const [en, cr, it, ar, pu] = await Promise.all([
-      supabase!.from("tarea_entregas").select("id,estado,envio,checks,nota,devolucion,xp_otorgado").eq("id", entregaId).maybeSingle(),
+      supabase!.from("tarea_entregas").select("id,estudiante_id,estado,envio,checks,nota,devolucion,xp_otorgado").eq("id", entregaId).maybeSingle(),
       supabase!.from("tarea_criterios").select("id,nombre,peso,descripcion").eq("tarea_id", tarea.id).order("orden"),
       supabase!.from("tarea_items").select("id,texto").eq("tarea_id", tarea.id).order("orden"),
       supabase!.from("tarea_entrega_archivos").select("archivo,nombre,envio").eq("entrega_id", entregaId),
@@ -132,6 +133,7 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
           <button className="btn sec" disabled={ocupado} onClick={() => corregir("a_corregir")}>Pedir correcciones</button>
         </>
       ) : null}
+      {e.estudiante_id ? <Comentarios tareaId={tarea.id} estudianteId={e.estudiante_id} esProfe apodo={apodo} /> : null}
     </Marco>
   );
 }

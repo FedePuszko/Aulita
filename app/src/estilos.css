@@ -50,3 +50,12 @@ textarea.entrada { width: 100%; resize: vertical; }
 .mat.etq { cursor: default; display: inline-block; }
 .chip.entregada { background: var(--info); } .chip.completa { background: var(--ok); } .chip.a_corregir { background: var(--err); }
 .consigna { white-space: pre-wrap; overflow-wrap: anywhere; }
+.coment { margin: 0 0 8px; padding: 8px 10px; border: 2px solid var(--tinta); border-radius: 6px; background: #FFFAF6; }
+.coment.profe { background: var(--li); } .coment.estudiante { background: var(--du); }
+.coment p { margin: 4px 0; }
+
+.bims{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}
+.bim{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px;padding:4px 6px;border:1px solid #e3c9b8}
+.entrada.corta{text-align:center}
+.curso.nuevo{border-left:4px solid #b79cd9}
+.contador{font-weight:700}
