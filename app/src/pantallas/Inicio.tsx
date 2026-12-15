@@ -4,12 +4,14 @@ import { XP_POR_NIVEL, nivelDeXp } from "../lib/entregas";
 import { supabase } from "../lib/supabase";
 import { useSesion } from "../sesion";
 import { Anuncios } from "./Anuncios";
+import { Asistencia } from "./Asistencia";
 import { Avisos } from "./Avisos";
+import { Calendario } from "./Calendario";
 import { Marco } from "./Marco";
 import { Notas } from "./Notas";
 import { Tareas } from "./Tareas";
 
-type Vista = "inicio" | "tareas" | "notas" | "anuncios" | "avisos";
+type Vista = "inicio" | "tareas" | "notas" | "anuncios" | "avisos" | "calendario" | "asistencia";
 
 export function Inicio() {
   const { estado, salir } = useSesion();
@@ -34,6 +36,8 @@ export function Inicio() {
 
   const volver = () => setVista("inicio");
   if (vista === "avisos") return <Avisos silenciado={silenciado} onCambio={setSilenciado} onVolver={volver} />;
+  if (vista === "calendario") return <Calendario onVolver={volver} />;
+  if (vista === "asistencia") return <Asistencia onVolver={volver} />;
   if (vista === "anuncios") return <Anuncios onVolver={volver} />;
   if (vista === "notas") return <Notas onVolver={volver} />;
   if (vista === "tareas") return <Tareas onVolver={volver} />;
@@ -48,6 +52,8 @@ export function Inicio() {
       </div>
       <button className="btn" onClick={() => setVista("tareas")}>Mis tareas</button>
       <button className="btn" onClick={() => setVista("notas")}>Mis notas</button>
+      <button className="btn" onClick={() => setVista("calendario")}>Calendario</button>
+      <button className="btn" onClick={() => setVista("asistencia")}>Asistencia</button>
       <button className="btn" onClick={() => setVista("anuncios")}>Anuncios</button>
       <button className="btn" onClick={() => setVista("avisos")} aria-label={contador ? `Avisos, ${contador} sin leer` : "Avisos"}>
         🔔 Avisos{contador ? <span className="contador"> ({contador})</span> : null}
