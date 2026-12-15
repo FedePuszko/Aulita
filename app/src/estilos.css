@@ -71,3 +71,19 @@ textarea.entrada { width: 100%; resize: vertical; }
 .unidad.bloqueada{filter:grayscale(1);opacity:.65}
 .chip.terminada{background:#d9efd9}.chip.en_curso{background:#d9e6f7}.chip.proxima,.chip.sin_fecha{background:#eee}
 .auto{margin-top:8px;padding-top:8px;border-top:1px dashed #b79cd9}
+
+/* Etapa 4 · gamificación */
+.avatar{display:inline-grid;place-items:center;border:2px solid #2B2140;border-radius:50%;position:relative;flex:none}
+.birrete{position:absolute;top:-8px;right:-6px;font-size:.6em;font-style:normal}
+.avatares{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.av-op{padding:2px;background:#fff;border:2px solid transparent;border-radius:50%;cursor:pointer}.av-op.on{border-color:#8B6FD6}
+.logros{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:10px 0}
+.logro{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;padding:10px 6px;border:2px solid #2B2140;border-radius:6px;background:#FFFAF6}
+.logro .ico{font-size:1.8rem}.logro.bloqueado{filter:grayscale(1);opacity:.55;background:#eee}.logro.ganado{background:#D8C8FF}
+.rank{list-style:none;padding:0;margin:8px 0}.rank li{display:flex;align-items:center;gap:8px;padding:6px;border-bottom:1px dashed #e3c9b8}
+.rank li.yo{background:#FFD9C2;font-weight:700}.rank .pos{width:1.6em;text-align:center}.rank .quien{flex:1}
+.popup-logro{position:sticky;top:8px;z-index:5;width:100%;margin:0 0 10px;padding:10px;font:inherit;text-align:left;cursor:pointer;color:#2B2140;background:#FFF1A8;border:2px solid #2B2140;border-radius:6px;box-shadow:3px 3px 0 #8B6FD6;animation:entra .25s ease-out}
+@keyframes entra{from{transform:translateY(-12px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.popup-logro{animation:none}}
+.tutorial{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(43,33,64,.55);padding:16px}
+.tutorial-caja{max-width:420px;width:100%;background:#fff;border:2px solid #2B2140;border-radius:6px;box-shadow:5px 5px 0 #8B6FD6;padding:16px}

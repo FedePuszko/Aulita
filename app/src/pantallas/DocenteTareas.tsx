@@ -3,6 +3,9 @@ import { supabase } from "../lib/supabase";
 import { Aviso, Campo, Marco } from "./Marco";
 import { DocenteEntregas } from "./DocenteEntregas";
 import { DocenteAsistencia } from "./DocenteAsistencia";
+import { DocenteCuestionario } from "./DocenteCuestionario";
+import { DocenteLogros } from "./DocenteLogros";
+import { Foro } from "./Foro";
 import { DocenteMaterial } from "./DocenteMaterial";
 import { DocenteNotas } from "./DocenteNotas";
 import { DocenteProgreso } from "./DocenteProgreso";
@@ -35,8 +38,11 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
   const [verEntregas, setVerEntregas] = useState<Tarea | null>(null);
   const [verNotas, setVerNotas] = useState(false);
   const [verAsistencia, setVerAsistencia] = useState(false);
-  const [sub, setSub] = useState<null | "recorrido" | "recursos" | "progreso">(null);
+  const [sub, setSub] = useState<null | "recorrido" | "recursos" | "progreso" | "logros">(null);
   const [verMaterial, setVerMaterial] = useState<Tarea | null>(null);
+  const [verCuest, setVerCuest] = useState<Tarea | null>(null);
+  const [verForo, setVerForo] = useState<Tarea | null>(null);
+  const [avisosForo, setAvisosForo] = useState<Record<string, number>>({});
   const [verArchivadas, setVerArchivadas] = useState(false);
 
   const cargar = useCallback(async () => {
@@ -141,7 +147,10 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
 
   if (sub === "recorrido") return <DocenteRecorrido materia={materia} onVolver={() => setSub(null)} />;
   if (sub === "recursos") return <DocenteRecursos materia={materia} onVolver={() => setSub(null)} />;
+  if (sub === "logros") return <DocenteLogros materia={materia} onVolver={() => setSub(null)} />;
   if (sub === "progreso") return <DocenteProgreso materia={materia} onVolver={() => setSub(null)} />;
+  if (verCuest) return <DocenteCuestionario tarea={verCuest} materia={materia} onVolver={() => setVerCuest(null)} />;
+  if (verForo) return <Marco titulo={`Foro · ${verForo.titulo}`}><button className="btn chico sec" onClick={() => { setVerForo(null); void cargar(); }}>← Volver a las tareas</button><Foro tareaId={verForo.id} esProfe /></Marco>;
   if (verMaterial) return <DocenteMaterial tarea={verMaterial} materia={materia} onVolver={() => setVerMaterial(null)} />;
   if (verAsistencia) return <DocenteAsistencia materia={materia} onVolver={() => setVerAsistencia(false)} />;
   if (verNotas) return <DocenteNotas materia={materia} onVolver={() => setVerNotas(false)} />;
@@ -159,6 +168,7 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
       <button className="btn chico" onClick={() => setSub("recorrido")}>Recorrido</button>
       <button className="btn chico" onClick={() => setSub("recursos")}>Recursos</button>
       <button className="btn chico" onClick={() => setSub("progreso")}>Progreso</button>
+      <button className="btn chico" onClick={() => setSub("logros")}>Logros</button>
       {msg ? <Aviso tipo={msg.t}>{msg.x}</Aviso> : null}
 
       {!f ? (
@@ -177,6 +187,8 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
                   <button className="btn chico" onClick={() => setVerEntregas(t)}>Entregas{porCorregir[t.id] ? ` · ${porCorregir[t.id]} por corregir` : ""}</button>
                 ) : null}
                 <button className="btn chico sec" onClick={() => setVerMaterial(t)} aria-label={`Material de ${t.titulo}`}>Material</button>
+                <button className="btn chico sec" onClick={() => setVerCuest(t)} aria-label={`Cuestionario de ${t.titulo}`}>Cuestionario</button>
+                {t.estado === "publicada" ? <button className="btn chico sec" onClick={() => setVerForo(t)} aria-label={`Foro de ${t.titulo}`}>Foro{avisosForo[t.id] ? ` (${avisosForo[t.id]})` : ""}</button> : null}
                 <button className="btn chico sec" onClick={() => editar(t)}>Editar</button>
                 {t.estado === "publicada" ? <button className="btn chico sec" onClick={() => archivar(t)} aria-label={`${t.archivada ? "Restaurar" : "Archivar"} ${t.titulo}`}>{t.archivada ? "Restaurar" : "Archivar"}</button> : null}
                 {t.estado === "borrador" ? <button className="btn chico" onClick={() => publicar(t)}>Publicar</button> : null}

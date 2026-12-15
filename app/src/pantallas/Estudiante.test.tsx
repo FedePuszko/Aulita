@@ -27,7 +27,10 @@ vi.mock("../lib/supabase", () => {
     URL_SUPABASE: "https://x.supabase.co", CLAVE_ANON: "k", configurado: true,
     supabase: {
       from: (t: string) => ({ select: () => consulta(t) }),
-      rpc: async (n: string, a: Record<string, unknown>) => { rpcs.push([n, a]); return { data: "e1", error: errorRpc }; },
+      rpc: async (n: string, a: Record<string, unknown>) => {
+        if (["revisar_logros", "mi_progreso", "mis_logros", "foro_listar", "cuestionario_ver"].includes(n)) return { data: null, error: null }; // llamadas de ambiente del inicio
+        rpcs.push([n, a]); return { data: "e1", error: errorRpc };
+      },
       storage: { from: () => ({ upload: async (ruta: string) => { if (!errorSubida) subidas.push(ruta); return { error: errorSubida }; } }) },
       auth: { getSession: async () => ({ data: { session: { user: { id: "u1" } } } }) },
     },

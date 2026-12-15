@@ -70,7 +70,7 @@ describe("pantalla de tareas del docente", () => {
     expect(el.textContent).toContain("vence 18/12/2026");
     expect(el.textContent).toContain("sin fecha");
     expect(boton(el, "Publicar")).toBeTruthy(); expect(boton(el, "Eliminar")).toBeTruthy();
-    expect(el.querySelectorAll("button").length).toBe(16); // Volver, Notas, Asistencia, Recorrido, Recursos, Progreso, Nueva tarea, (Entregas, Material, Editar, Archivar, Eliminar) de la publicada, (Material, Editar, Publicar, Eliminar) del borrador. Antes: Nueva tarea, (Entregas, Editar, Eliminar) de la publicada, (Editar, Publicar, Eliminar) del borrador
+    expect(el.querySelectorAll("button").length).toBe(20); // Volver, Notas, Asistencia, Recorrido, Recursos, Progreso, Logros, Nueva tarea, (Entregas, Material, Cuestionario, Foro, Editar, Archivar, Eliminar) de la publicada, (Material, Cuestionario, Editar, Publicar, Eliminar) del borrador. Antes: Nueva tarea, (Entregas, Editar, Eliminar) de la publicada, (Editar, Publicar, Eliminar) del borrador
   });
   it("las tareas publicadas tienen el botón Entregas, con las que faltan corregir; los borradores no", async () => {
     tareas = [

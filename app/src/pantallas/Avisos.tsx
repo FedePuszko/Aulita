@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { etiquetaAviso } from "../lib/avisos";
 import { fechaHora } from "../lib/formato";
+import { activarPush, desactivarPush, estadoPush, TEXTO_PUSH, type EstadoPush } from "../lib/push";
 import { supabase } from "../lib/supabase";
 import { Aviso, Marco } from "./Marco";
 
@@ -12,6 +13,7 @@ export function Avisos({ silenciado, onCambio, onVolver }: { silenciado: boolean
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [push, setPush] = useState<EstadoPush | null>(null);
 
   useEffect(() => {
     void (async () => {
@@ -22,6 +24,12 @@ export function Avisos({ silenciado, onCambio, onVolver }: { silenciado: boolean
       await supabase!.rpc("marcar_notificaciones_leidas");
     })();
   }, []);
+
+  useEffect(() => { void estadoPush().then(setPush); }, []);
+  async function alternarPush() {
+    setMsg(null);
+    setPush(push === "activo" ? await desactivarPush() : await activarPush());
+  }
 
   async function cambiar() {
     setMsg(null);
@@ -38,6 +46,13 @@ export function Avisos({ silenciado, onCambio, onVolver }: { silenciado: boolean
         <input type="checkbox" checked={silenciado} onChange={cambiar} aria-label="Silenciar el contador de avisos" />
         <span>Silenciar el contador (los avisos se siguen guardando acá)</span>
       </label>
+      {push ? (
+        <section aria-label="Avisos al celular">
+          <h2>Avisos al celular</h2>
+          <p className="suave">{TEXTO_PUSH[push]} El aviso solo dice que tenés algo nuevo; el detalle lo ves acá adentro. Si silenciás los avisos, tampoco te llegan al celular.</p>
+          {push === "activo" || push === "desactivado" ? <button className="btn chico" onClick={alternarPush}>{push === "activo" ? "Desactivar en este dispositivo" : "Activar en este dispositivo"}</button> : null}
+        </section>
+      ) : null}
       {msg ? <Aviso tipo="error">{msg}</Aviso> : null}
       {error ? <Aviso tipo="error">No se pudieron cargar los avisos. Probá de nuevo en un rato.</Aviso> : null}
       {cargando ? <p className="suave">Cargando…</p> : !error && lista.length === 0 ? <p className="suave">No tenés avisos.</p> : lista.map((n) => (

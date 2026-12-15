@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { ETIQUETA, EXTENSIONES, MAX_ARCHIVOS, estadoDe, fechaCorta, nombreSeguro, tamano, validarArchivos, vencida } from "../lib/entregas";
 import { supabase } from "../lib/supabase";
 import { Comentarios } from "./Comentarios";
+import { Cuestionario } from "./Cuestionario";
+import { Foro } from "./Foro";
 import { Aviso, Marco } from "./Marco";
 
-type Detalle = { id: string; titulo: string; consigna: string; fecha_limite: string | null; duracion: string; bimestre: number; xp: number; con_nota: boolean; obligatoria: boolean };
+type Detalle = { id: string; titulo: string; consigna: string; fecha_limite: string | null; duracion: string; bimestre: number; xp: number; con_nota: boolean; obligatoria: boolean; cuestionario?: boolean };
 type Item = { id: string; texto: string };
 type Criterio = { id: string; nombre: string; peso: number; descripcion: string };
 type Entrega = { id: string; estado: string; envio: number; checks: string[]; nota: number | null; devolucion: string | null; xp_otorgado: number };
@@ -30,7 +32,7 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
 
   const cargar = useCallback(async () => {
     const [t, it, cr, en, ma] = await Promise.all([
-      supabase!.from("tareas").select("id,titulo,consigna,fecha_limite,duracion,bimestre,xp,con_nota,obligatoria").eq("id", id).maybeSingle(),
+      supabase!.from("tareas").select("id,titulo,consigna,fecha_limite,duracion,bimestre,xp,con_nota,obligatoria,cuestionario").eq("id", id).maybeSingle(),
       supabase!.from("tarea_items").select("id,texto").eq("tarea_id", id).order("orden"),
       supabase!.from("tarea_criterios").select("id,nombre,peso,descripcion").eq("tarea_id", id).order("orden"),
       supabase!.from("tarea_entregas").select("id,estado,envio,checks,nota,devolucion,xp_otorgado").eq("tarea_id", id).maybeSingle(),
@@ -146,7 +148,9 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
         <><h2>Lo que entregaste{e.envio > 1 ? ` (envío ${e.envio})` : ""}</h2><ul>{enviados.map((n, i) => <li key={i}>{n}</li>)}</ul></>
       ) : null}
 
-      {puedeEntregar ? (
+      {d.cuestionario ? <Cuestionario tareaId={id} puedeResponder={puedeEntregar} onEnviado={cargar} /> : null}
+
+      {puedeEntregar && !d.cuestionario ? (
         <>
           <h2>{estado === "a_corregir" ? "Volver a entregar" : "Entregar"}</h2>
           <label className="campo"><span>Archivos (hasta {MAX_ARCHIVOS}, 10 MB cada uno)</span>
@@ -163,6 +167,7 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
       ) : null}
 
       <Comentarios tareaId={id} esProfe={false} />
+      <Foro tareaId={id} esProfe={false} />
     </Marco>
   );
 }

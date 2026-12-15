@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { argumentosCorreccion, errorCorreccion, ETIQUETA_NIVEL, leerNota, MAX_DEVOLUCION, NIVELES, notaSugerida, type Niveles } from "../lib/correccion";
 import { ETIQUETA, estadoDe } from "../lib/entregas";
 import { supabase } from "../lib/supabase";
+import { rpcSeguro } from "../lib/gamificacion";
 import { Comentarios } from "./Comentarios";
 import { Aviso, Marco } from "./Marco";
 import type { TareaCorregible } from "./DocenteEntregas";
@@ -24,6 +25,7 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
   const [notaTexto, setNotaTexto] = useState<string | null>(null); // null: todavía se usa la sugerida
   const [devolucion, setDevolucion] = useState("");
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
+  const [respuestas, setRespuestas] = useState<{ orden: number; tipo: string; enunciado: string; opcion: string | null; acerto: boolean | null; texto: string | null }[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [cargando, setCargando] = useState(true);
 
@@ -40,6 +42,8 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
     if (en.error || cr.error || it.error || ar.error || pu.error || !entrega) return setMsg({ t: "error", x: "No se pudo abrir la entrega." });
     const nv: Niveles = {};
     for (const p of (pu.data ?? []) as { criterio_id: string; nivel: number }[]) nv[p.criterio_id] = p.nivel;
+    const rs = entrega.estudiante_id ? await rpcSeguro<typeof respuestas>("cuestionario_respuestas_de", { p_tarea: tarea.id, p_estudiante: entrega.estudiante_id }) : null;
+    setRespuestas(rs && Array.isArray(rs.data) && rs.data.some((x) => x.opcion || x.texto) ? rs.data : []);
     setE(entrega); setCriterios((cr.data ?? []) as Criterio[]); setItems((it.data ?? []) as Item[]);
     setArchivos(((ar.data ?? []) as Archivo[]).filter((a) => a.envio === entrega.envio)); setNiveles(nv);
   }, [entregaId, tarea.id]);
@@ -78,6 +82,18 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
       <p><em className={`chip ${estado}`}>{ETIQUETA[estado]}</em> <small className="suave">envío {e.envio}</small></p>
       {!editable ? <Aviso tipo="info">Esta entrega ya fue corregida{estado === "a_corregir" ? ": está esperando que el estudiante la vuelva a entregar" : ""}.</Aviso> : null}
 
+      {respuestas.length ? (
+        <>
+          <h2>Respuestas del cuestionario</h2>
+          {respuestas.map((x) => (
+            <div className="curso" key={x.orden} aria-label={`Respuesta ${x.orden}`}>
+              <b>{x.orden}. {x.enunciado}</b>
+              {x.tipo === "multiple" ? <p>{x.opcion ?? "Sin respuesta"} {x.acerto ? <em className="chip completa">correcta</em> : <em className="chip a_corregir">incorrecta</em>}</p> : <p className="consigna">{x.texto ?? "Sin respuesta"}</p>}
+            </div>
+          ))}
+          <p className="suave">Las de opción múltiple ya están corregidas; completá la nota considerando también las preguntas a desarrollar.</p>
+        </>
+      ) : null}
       <h2>Archivos entregados</h2>
       <p className="suave">Se descargan, no se ejecutan. Abrilos sabiendo que pueden no ser seguros.</p>
       {archivos.length === 0 ? <p className="suave">No hay archivos en este envío.</p> : archivos.map((a, i) => (

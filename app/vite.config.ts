@@ -18,7 +18,7 @@ export default defineConfig({
         ],
       },
       // Nunca se guardan en caché las respuestas de la API: son datos de menores.
-      workbox: { navigateFallbackDenylist: [/^\/functions/, /^\/rest/, /^\/auth/, /^\/storage/] },
+      workbox: { importScripts: ["push-sw.js"], navigateFallbackDenylist: [/^\/functions/, /^\/rest/, /^\/auth/, /^\/storage/] },
     }),
   ],
   server: { fs: { allow: [".."] } },
