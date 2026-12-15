@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { Aviso, Campo, Marco } from "./Marco";
+import { DocenteEntregas } from "./DocenteEntregas";
 
 export type MateriaAbierta = { id: string; nombre: string; color: string; curso: string };
 type Tarea = { id: string; titulo: string; estado: "borrador" | "publicada"; fecha_limite: string | null; xp: number; bimestre: number; con_nota: boolean };
@@ -24,11 +25,22 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
   const [f, setF] = useState<Form | null>(null);
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [porCorregir, setPorCorregir] = useState<Record<string, number>>({});
+  const [verEntregas, setVerEntregas] = useState<Tarea | null>(null);
 
   const cargar = useCallback(async () => {
     const r = await supabase!.from("tareas").select("id,titulo,estado,fecha_limite,xp,bimestre,con_nota").eq("materia_id", materia.id).order("fecha_limite");
     if (r.error) return setMsg({ t: "error", x: "No se pudieron cargar las tareas." });
-    setTareas((r.data ?? []) as Tarea[]);
+    const lista = (r.data ?? []) as Tarea[];
+    setTareas(lista);
+    const e = await supabase!.from("tarea_entregas").select("tarea_id,estado");
+    if (!e.error) {
+      const cuenta: Record<string, number> = {};
+      for (const x of (e.data ?? []) as { tarea_id: string; estado: string }[]) {
+        if (x.estado === "entregada" && lista.some((t) => t.id === x.tarea_id)) cuenta[x.tarea_id] = (cuenta[x.tarea_id] ?? 0) + 1;
+      }
+      setPorCorregir(cuenta);
+    }
   }, [materia.id]);
   useEffect(() => { void cargar(); }, [cargar]);
 
@@ -108,6 +120,8 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     await cargar();
   }
 
+  if (verEntregas) return <DocenteEntregas tarea={verEntregas} materia={materia} onVolver={() => { setVerEntregas(null); void cargar(); }} />;
+
   const set = (parcial: Partial<Form>) => setF({ ...f!, ...parcial });
   const total = f ? sumaPesos(f.criterios) : 0;
 
@@ -128,6 +142,9 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
                 <small className="suave">{t.bimestre}.º bimestre · {t.fecha_limite ? `vence ${t.fecha_limite.split("-").reverse().join("/")}` : "sin fecha"} · {t.xp} XP · {t.con_nota ? "con nota" : "sin nota"}</small>
               </span>
               <span className="acciones">
+                {t.estado === "publicada" ? (
+                  <button className="btn chico" onClick={() => setVerEntregas(t)}>Entregas{porCorregir[t.id] ? ` · ${porCorregir[t.id]} por corregir` : ""}</button>
+                ) : null}
                 <button className="btn chico sec" onClick={() => editar(t)}>Editar</button>
                 {t.estado === "borrador" ? <button className="btn chico" onClick={() => publicar(t)}>Publicar</button> : null}
                 <button className="btn chico sec" onClick={() => eliminar(t)}>Eliminar</button>

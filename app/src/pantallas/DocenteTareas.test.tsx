@@ -18,7 +18,9 @@ vi.mock("../lib/supabase", () => ({
   URL_SUPABASE: "https://x.supabase.co", CLAVE_ANON: "k", configurado: true,
   supabase: {
     from: (t: string) => ({
-      select: () => ({ eq: () => ({
+      select: () => ({
+        then: (ok: (x: unknown) => unknown, ko: (x: unknown) => unknown) => Promise.resolve({ data: entregas, error: null }).then(ok, ko),
+        eq: () => ({
         order: async () => ({ data: t === "tareas" ? tareas : t === "tarea_items" ? items : criterios, error: null }),
         maybeSingle: async () => ({ data: detalle, error: null }),
         limit: async () => ({ data: entregas, error: null }),
@@ -68,7 +70,23 @@ describe("pantalla de tareas del docente", () => {
     expect(el.textContent).toContain("vence 18/12/2026");
     expect(el.textContent).toContain("sin fecha");
     expect(boton(el, "Publicar")).toBeTruthy(); expect(boton(el, "Eliminar")).toBeTruthy();
-    expect(el.querySelectorAll("button").length).toBe(7); // Volver, Nueva tarea, (Editar, Eliminar) de la publicada, (Editar, Publicar, Eliminar) del borrador
+    expect(el.querySelectorAll("button").length).toBe(8); // Volver, Nueva tarea, (Entregas, Editar, Eliminar) de la publicada, (Editar, Publicar, Eliminar) del borrador
+  });
+  it("las tareas publicadas tienen el botón Entregas, con las que faltan corregir; los borradores no", async () => {
+    tareas = [
+      { id: "a", titulo: "TP1", estado: "publicada", fecha_limite: "2026-12-18", xp: 150, bimestre: 4, con_nota: true },
+      { id: "b", titulo: "TP2", estado: "borrador", fecha_limite: null, xp: 0, bimestre: 4, con_nota: false },
+    ];
+    entregas = [{ tarea_id: "a", estado: "entregada" }, { tarea_id: "a", estado: "entregada" }, { tarea_id: "a", estado: "completa" }, { tarea_id: "otra", estado: "entregada" }];
+    const el = await montar();
+    const botones = [...el.querySelectorAll("button")].filter((b) => b.textContent?.startsWith("Entregas"));
+    expect(botones).toHaveLength(1);
+    expect(botones[0].textContent).toBe("Entregas · 2 por corregir");
+  });
+  it("sin entregas por corregir el botón dice solo Entregas", async () => {
+    tareas = [{ id: "a", titulo: "TP1", estado: "publicada", fecha_limite: "2026-12-18", xp: 150, bimestre: 4, con_nota: true }];
+    const el = await montar();
+    expect(boton(el, "Entregas")).toBeTruthy();
   });
   it("no guarda sin título", async () => {
     const el = await montar();
