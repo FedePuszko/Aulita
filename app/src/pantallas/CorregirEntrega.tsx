@@ -46,6 +46,7 @@ export function CorregirEntrega({ tarea, entregaId, apodo, onVolver }: { tarea: 
   useEffect(() => { void cargar(); }, [cargar]);
 
   async function descargar(a: Archivo) {
+    await supabase!.rpc("registrar_apertura", { p_ruta: a.archivo }); // deja constancia de quién abrió la entrega
     const r = await supabase!.storage.from("entregas").createSignedUrl(a.archivo, 60, { download: a.nombre ?? true });
     if (r.error || !r.data?.signedUrl) return setMsg({ t: "error", x: "No se pudo abrir el archivo. Probá de nuevo." });
     window.open(r.data.signedUrl, "_blank", "noopener,noreferrer");

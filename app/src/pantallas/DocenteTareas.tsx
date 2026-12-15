@@ -3,10 +3,14 @@ import { supabase } from "../lib/supabase";
 import { Aviso, Campo, Marco } from "./Marco";
 import { DocenteEntregas } from "./DocenteEntregas";
 import { DocenteAsistencia } from "./DocenteAsistencia";
+import { DocenteMaterial } from "./DocenteMaterial";
 import { DocenteNotas } from "./DocenteNotas";
+import { DocenteProgreso } from "./DocenteProgreso";
+import { DocenteRecorrido } from "./DocenteRecorrido";
+import { DocenteRecursos } from "./DocenteRecursos";
 
 export type MateriaAbierta = { id: string; nombre: string; color: string; curso: string };
-type Tarea = { id: string; titulo: string; estado: "borrador" | "publicada"; fecha_limite: string | null; xp: number; bimestre: number; con_nota: boolean };
+type Tarea = { id: string; titulo: string; estado: "borrador" | "publicada"; fecha_limite: string | null; xp: number; bimestre: number; con_nota: boolean; archivada?: boolean };
 type Criterio = { nombre: string; peso: string; descripcion: string };
 type Form = {
   id?: string; publicada?: boolean; conEntregas?: boolean; titulo: string; consigna: string; conNota: boolean; obligatoria: boolean; fecha: string;
@@ -31,9 +35,12 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
   const [verEntregas, setVerEntregas] = useState<Tarea | null>(null);
   const [verNotas, setVerNotas] = useState(false);
   const [verAsistencia, setVerAsistencia] = useState(false);
+  const [sub, setSub] = useState<null | "recorrido" | "recursos" | "progreso">(null);
+  const [verMaterial, setVerMaterial] = useState<Tarea | null>(null);
+  const [verArchivadas, setVerArchivadas] = useState(false);
 
   const cargar = useCallback(async () => {
-    const r = await supabase!.from("tareas").select("id,titulo,estado,fecha_limite,xp,bimestre,con_nota").eq("materia_id", materia.id).order("fecha_limite");
+    const r = await supabase!.from("tareas").select("id,titulo,estado,fecha_limite,xp,bimestre,con_nota,archivada").eq("materia_id", materia.id).order("fecha_limite");
     if (r.error) return setMsg({ t: "error", x: "No se pudieron cargar las tareas." });
     const lista = (r.data ?? []) as Tarea[];
     setTareas(lista);
@@ -124,6 +131,18 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
     await cargar();
   }
 
+  async function archivar(t: Tarea) {
+    const nuevo = !t.archivada;
+    if (nuevo && !confirm(`¿Archivar "${t.titulo}"? Los estudiantes dejan de verla y de poder entregarla. Las entregas y notas se conservan. La podés restaurar.`)) return;
+    const r = await supabase!.rpc("archivar_tarea", { p_tarea: t.id, p_archivar: nuevo });
+    setMsg(r.error ? { t: "error", x: "No se pudo cambiar el estado de la tarea." } : { t: "ok", x: nuevo ? "Tarea archivada." : "Tarea restaurada." });
+    await cargar();
+  }
+
+  if (sub === "recorrido") return <DocenteRecorrido materia={materia} onVolver={() => setSub(null)} />;
+  if (sub === "recursos") return <DocenteRecursos materia={materia} onVolver={() => setSub(null)} />;
+  if (sub === "progreso") return <DocenteProgreso materia={materia} onVolver={() => setSub(null)} />;
+  if (verMaterial) return <DocenteMaterial tarea={verMaterial} materia={materia} onVolver={() => setVerMaterial(null)} />;
   if (verAsistencia) return <DocenteAsistencia materia={materia} onVolver={() => setVerAsistencia(false)} />;
   if (verNotas) return <DocenteNotas materia={materia} onVolver={() => setVerNotas(false)} />;
   if (verEntregas) return <DocenteEntregas tarea={verEntregas} materia={materia} onVolver={() => { setVerEntregas(null); void cargar(); }} />;
@@ -137,23 +156,29 @@ export function DocenteTareas({ materia, onVolver }: { materia: MateriaAbierta; 
       <button className="btn chico sec" onClick={onVolver}>← Volver al panel</button>
       <button className="btn chico" onClick={() => setVerNotas(true)}>Notas de la materia</button>
       <button className="btn chico" onClick={() => setVerAsistencia(true)}>Asistencia</button>
+      <button className="btn chico" onClick={() => setSub("recorrido")}>Recorrido</button>
+      <button className="btn chico" onClick={() => setSub("recursos")}>Recursos</button>
+      <button className="btn chico" onClick={() => setSub("progreso")}>Progreso</button>
       {msg ? <Aviso tipo={msg.t}>{msg.x}</Aviso> : null}
 
       {!f ? (
         <>
           <button className="btn" onClick={() => { setMsg(null); setF(vacio()); }}>Nueva tarea</button>
           <h2>Tareas</h2>
-          {tareas.length === 0 ? <p className="suave">Todavía no hay tareas en esta materia.</p> : tareas.map((t) => (
+          {tareas.some((x) => x.archivada) ? <label className="fila"><input type="checkbox" checked={verArchivadas} onChange={(e) => setVerArchivadas(e.target.checked)} aria-label="Mostrar tareas archivadas" /><span>Mostrar tareas archivadas</span></label> : null}
+          {tareas.length === 0 ? <p className="suave">Todavía no hay tareas en esta materia.</p> : tareas.filter((x) => verArchivadas || !x.archivada).map((t) => (
             <div className="fila" key={t.id}>
               <span>
-                <b>{t.titulo}</b> <em className={`chip ${t.estado === "publicada" ? "aprobado" : "pendiente"}`}>{t.estado}</em><br />
+                <b>{t.titulo}</b> <em className={`chip ${t.estado === "publicada" ? "aprobado" : "pendiente"}`}>{t.estado}</em>{t.archivada ? <em className="chip"> archivada</em> : null}<br />
                 <small className="suave">{t.bimestre}.º bimestre · {t.fecha_limite ? `vence ${t.fecha_limite.split("-").reverse().join("/")}` : "sin fecha"} · {t.xp} XP · {t.con_nota ? "con nota" : "sin nota"}</small>
               </span>
               <span className="acciones">
                 {t.estado === "publicada" ? (
                   <button className="btn chico" onClick={() => setVerEntregas(t)}>Entregas{porCorregir[t.id] ? ` · ${porCorregir[t.id]} por corregir` : ""}</button>
                 ) : null}
+                <button className="btn chico sec" onClick={() => setVerMaterial(t)} aria-label={`Material de ${t.titulo}`}>Material</button>
                 <button className="btn chico sec" onClick={() => editar(t)}>Editar</button>
+                {t.estado === "publicada" ? <button className="btn chico sec" onClick={() => archivar(t)} aria-label={`${t.archivada ? "Restaurar" : "Archivar"} ${t.titulo}`}>{t.archivada ? "Restaurar" : "Archivar"}</button> : null}
                 {t.estado === "borrador" ? <button className="btn chico" onClick={() => publicar(t)}>Publicar</button> : null}
                 <button className="btn chico sec" onClick={() => eliminar(t)}>Eliminar</button>
               </span>

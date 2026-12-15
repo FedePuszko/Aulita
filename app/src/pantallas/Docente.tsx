@@ -9,7 +9,8 @@ import { DocenteTareas, type MateriaAbierta } from "./DocenteTareas";
 
 type Alumno = { id: string; apodo: string; estado: "pendiente" | "aprobado" | "baja"; curso_id: string };
 type Curso = { id: string; nombre: string };
-type Materia = { id: string; curso_id: string; nombre: string; color: string };
+type Materia = { id: string; curso_id: string; nombre: string; color: string; archivada?: boolean; profe_id?: string };
+type Profe = { id: string; nombre: string };
 const COLORES = ["lila", "rosa", "celeste", "menta", "durazno", "amarillo"] as const;
 
 export function Docente() {
@@ -19,13 +20,15 @@ export function Docente() {
   const [anuncios, setAnuncios] = useState<CursoAnuncios | null>(null);
   const [diasSinClase, setDiasSinClase] = useState<{ id: string; nombre: string } | null>(null);
   const [nuevoCurso, setNuevoCurso] = useState(""); const [nuevaMateria, setNuevaMateria] = useState<Record<string, { nombre: string; color: string }>>({});
+  const [verArchivadas, setVerArchivadas] = useState(false);
+  const [profes, setProfes] = useState<Profe[]>([]); const [profeElegido, setProfeElegido] = useState("");
   const [editando, setEditando] = useState<{ id: string; nombre: string; color: string } | null>(null);
   const [msg, setMsg] = useState<{ t: "ok" | "error" | "info"; x: string } | null>(null);
 
   const cargar = useCallback(async () => {
     const a = await supabase!.from("estudiantes").select("id,apodo,estado,curso_id").order("apodo");
     const c = await supabase!.from("cursos").select("id,nombre").order("nombre");
-    const m = await supabase!.from("materias").select("id,curso_id,nombre,color").order("nombre");
+    const m = await supabase!.from("materias").select("id,curso_id,nombre,color,archivada,profe_id").order("nombre");
     if (a.error || c.error || m.error) return setMsg({ t: "error", x: "No se pudieron cargar los datos." });
     setAlumnos((a.data ?? []) as Alumno[]); setCursos((c.data ?? []) as Curso[]); setMaterias((m.data ?? []) as Materia[]);
   }, []);
@@ -99,6 +102,22 @@ export function Docente() {
     setMsg(r.error ? { t: "error", x: "No se pudo desbloquear." } : { t: "ok", x: `${a.apodo} desbloqueado.` });
   }
 
+  async function cargarProfes() {
+    const r = await supabase!.rpc("lista_profes");
+    if (!r.error && Array.isArray(r.data)) setProfes(r.data as Profe[]);
+  }
+  async function archivarMateria(m: { id: string; nombre: string }, archivar: boolean) {
+    if (archivar && !confirm(`¿Archivar la materia "${m.nombre}"? Deja de recibir tareas nuevas. Todo lo anterior (tareas, entregas, notas) se conserva y la podés restaurar.`)) return;
+    const r = await supabase!.rpc("archivar_materia", { p_materia: m.id, p_archivar: archivar });
+    setMsg(r.error ? { t: "error", x: "No se pudo cambiar el estado de la materia." } : { t: "ok", x: archivar ? "Materia archivada." : "Materia restaurada." });
+    setEditando(null); await cargar();
+  }
+  async function cambiarDocente(m: { id: string; nombre: string }) {
+    const r = await supabase!.rpc("asignar_profe_materia", { p_materia: m.id, p_profe: profeElegido });
+    setMsg(r.error ? { t: "error", x: "No se pudo cambiar el docente de la materia." } : { t: "ok", x: `Cambió el docente responsable de ${m.nombre}.` });
+    setEditando(null); await cargar();
+  }
+
   if (diasSinClase) return <DocenteDiasSinClase curso={diasSinClase} onVolver={() => setDiasSinClase(null)} />;
   if (anuncios) return <DocenteAnuncios curso={anuncios} onVolver={() => setAnuncios(null)} />;
   if (abierta) return <DocenteTareas materia={abierta} onVolver={() => { setAbierta(null); void cargar(); }} />;
@@ -107,12 +126,13 @@ export function Docente() {
     <Marco titulo="Panel docente">
       {msg ? <Aviso tipo={msg.t}>{msg.x}</Aviso> : null}
       <h2>Cursos</h2>
+      {materias.some((m) => m.archivada) ? <label className="fila"><input type="checkbox" checked={verArchivadas} onChange={(e) => setVerArchivadas(e.target.checked)} aria-label="Mostrar materias archivadas" /><span>Mostrar materias archivadas</span></label> : null}
       <form className="fila" onSubmit={crearCurso}>
         <input className="entrada" value={nuevoCurso} onChange={(e) => setNuevoCurso(e.target.value)} maxLength={80} placeholder="Nuevo curso (ej.: 4.º A Electrónica)" aria-label="Nombre del curso nuevo" />
         <button className="btn chico">Crear curso</button>
       </form>
       {cursos.length === 0 ? <p className="suave">Todavía no hay cursos.</p> : cursos.map((c) => {
-        const mats = materias.filter((m) => m.curso_id === c.id);
+        const mats = materias.filter((m) => m.curso_id === c.id && (verArchivadas || !m.archivada));
         const f = nuevaMateria[c.id] ?? { nombre: "", color: "lila" };
         return (
           <div className="curso" key={c.id}>
@@ -120,9 +140,9 @@ export function Docente() {
             <div className="materias">
               {mats.length === 0 ? <span className="suave">Sin materias todavía.</span> : mats.map((m) => (
                 <span className="matfila" key={m.id}>
-                  <button className={`mat ${m.color}`} title="Ver y crear tareas" onClick={() => setAbierta({ id: m.id, nombre: m.nombre, color: m.color, curso: c.nombre })}>{m.nombre} →</button>
+                  <button className={`mat ${m.color}`} title="Ver y crear tareas" onClick={() => setAbierta({ id: m.id, nombre: m.nombre, color: m.color, curso: c.nombre })}>{m.nombre}{m.archivada ? " (archivada)" : ""} →</button>
                   <button className="mini" title="Corregir nombre o color" aria-label={`Editar la materia ${m.nombre}`}
-                    onClick={() => setEditando({ id: m.id, nombre: m.nombre, color: m.color })}>✎</button>
+                    onClick={() => { setEditando({ id: m.id, nombre: m.nombre, color: m.color }); setProfeElegido(m.profe_id ?? ""); void cargarProfes(); }}>✎</button>
                 </span>
               ))}
             </div>
@@ -138,6 +158,16 @@ export function Docente() {
                 <button type="button" className="btn chico sec" onClick={() => setEditando(null)}>Cancelar</button>
                 <button type="button" className="btn chico sec" onClick={() => borrarMateria(editando)}>Borrar materia</button>
               </form>
+            ) : null}
+            {editando && mats.some((m) => m.id === editando.id) ? (
+              <div className="fila">
+                <select className="entrada" value={profeElegido} aria-label="Docente responsable de la materia" onChange={(e) => setProfeElegido(e.target.value)}>
+                  {profes.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                </select>
+                <button type="button" className="btn chico sec" disabled={!profeElegido || profeElegido === materias.find((m) => m.id === editando.id)?.profe_id} onClick={() => cambiarDocente(editando)}>Cambiar docente</button>
+                <button type="button" className="btn chico sec" onClick={() => archivarMateria(editando, !materias.find((m) => m.id === editando.id)?.archivada)}>
+                  {materias.find((m) => m.id === editando.id)?.archivada ? "Restaurar materia" : "Archivar materia"}</button>
+              </div>
             ) : null}
             <form className="fila" onSubmit={(e) => crearMateria(c, e)}>
               <input className="entrada" value={f.nombre} maxLength={60} placeholder="Nueva materia" aria-label={`Nombre de la materia nueva de ${c.nombre}`}

@@ -19,6 +19,7 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
   const [criterios, setCriterios] = useState<Criterio[]>([]);
   const [e, setE] = useState<Entrega | null>(null);
   const [enviados, setEnviados] = useState<string[]>([]);
+  const [material, setMaterial] = useState<{ id: string; archivo: string; nombre: string | null }[]>([]);
   const [niveles, setNiveles] = useState<Record<string, number>>({});
   const [checks, setChecks] = useState<string[]>([]);
   const [archivos, setArchivos] = useState<File[]>([]);
@@ -28,11 +29,12 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
   const [cargando, setCargando] = useState(true);
 
   const cargar = useCallback(async () => {
-    const [t, it, cr, en] = await Promise.all([
+    const [t, it, cr, en, ma] = await Promise.all([
       supabase!.from("tareas").select("id,titulo,consigna,fecha_limite,duracion,bimestre,xp,con_nota,obligatoria").eq("id", id).maybeSingle(),
       supabase!.from("tarea_items").select("id,texto").eq("tarea_id", id).order("orden"),
       supabase!.from("tarea_criterios").select("id,nombre,peso,descripcion").eq("tarea_id", id).order("orden"),
       supabase!.from("tarea_entregas").select("id,estado,envio,checks,nota,devolucion,xp_otorgado").eq("tarea_id", id).maybeSingle(),
+      supabase!.from("tarea_archivos").select("id,archivo,nombre").eq("tarea_id", id),
     ]);
     setCargando(false);
     if (t.error || it.error || cr.error || en.error || !t.data) return setMsg({ t: "error", x: "No se pudo abrir la tarea." });
@@ -46,6 +48,7 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
       nombres = ((ar.data ?? []) as { nombre: string | null; envio: number }[]).filter((a) => a.envio === ent.envio).map((a) => a.nombre ?? "archivo");
       for (const p of (pu.data ?? []) as { criterio_id: string; nivel: number }[]) nv[p.criterio_id] = p.nivel;
     }
+    setMaterial(ma.error ? [] : ((ma.data ?? []) as { id: string; archivo: string; nombre: string | null }[]));
     setD(t.data as Detalle); setItems((it.data ?? []) as Item[]); setCriterios((cr.data ?? []) as Criterio[]);
     setE(ent); setEnviados(nombres); setNiveles(nv); setChecks(ent?.checks ?? []);
   }, [id]);
@@ -53,6 +56,12 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
 
   const estado = estadoDe(e);
   const puedeEntregar = estado === "pendiente" || estado === "a_corregir";
+
+  async function abrirMaterial(m: { archivo: string; nombre: string | null }) {
+    const r = await supabase!.storage.from("material").createSignedUrl(m.archivo, 60, { download: m.nombre ?? true });
+    if (r.error || !r.data?.signedUrl) return setMsg({ t: "error", x: "No se pudo abrir el archivo. Probá de nuevo." });
+    window.open(r.data.signedUrl, "_blank", "noopener,noreferrer");
+  }
 
   async function entregar() {
     const problema = validarArchivos(archivos);
@@ -91,6 +100,17 @@ export function TareaDetalle({ id, onVolver }: { id: string; onVolver(): void })
         </small></p>
 
       {d.consigna ? <><h2>Consigna</h2><p className="consigna">{d.consigna}</p></> : null}
+      {material.length ? (
+        <>
+          <h2>Material de tu profe</h2>
+          {material.map((m) => (
+            <div className="fila" key={m.id}>
+              <span>{m.nombre ?? "archivo"}</span>
+              <button className="btn chico sec" onClick={() => abrirMaterial(m)} aria-label={`Descargar ${m.nombre ?? "archivo"}`}>Descargar</button>
+            </div>
+          ))}
+        </>
+      ) : null}
 
       {estado === "a_corregir" && e?.devolucion ? <><h2>Lo que te pidió tu profe</h2><Aviso tipo="error">{e.devolucion}</Aviso></> : null}
       {estado === "entregada" ? <Aviso tipo="info">Entregaste esta tarea. Tu profe la va a revisar.</Aviso> : null}

@@ -44,8 +44,9 @@ React + Vite + TypeScript · Supabase (PostgreSQL con RLS, almacenamiento privad
 - [x] Asistencias P/A/T/J por materia, aviso de falta o tarde, promedio del curso
 
 ### Etapa 3 · Recorrido y recursos
-- [ ] Ruta de aprendizaje por módulos
-- [ ] Recursos y material por tema
+- [x] Recorrido por unidades con subtemas y fechas, y autoevaluación 1 a 5 (estudiante y docente)
+- [x] Recursos por materia en 5 categorías (enlaces https)
+- [x] Progreso por estudiante (docente); material por tarea; archivar materias y tareas; elegir docente de una materia
 
 ### Etapa 4 · Gamificación
 - [ ] XP y niveles
@@ -70,7 +71,7 @@ Uso público o abierto · fotos de los usuarios · publicación en tiendas de ap
 
 ```
 supabase/
-  migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso, 0004 crear curso, 0005 crear tarea, 0006 editar tarea, 0007 tareas publicadas, 0008 calendario y asistencias
+  migrations/   esquema de la base: 0001 base, 0002 etapa 1, 0003 ingreso, 0004 crear curso, 0005 crear tarea, 0006 editar tarea, 0007 tareas publicadas, 0008 calendario y asistencias, 0009 archivar, recorrido y recursos
   functions/    ingreso/  Edge Function: alta, entrar, cambiar PIN, reiniciar PIN
 app/            la app (React + Vite + PWA)
   tests/        pruebas de acceso indebido y del ingreso

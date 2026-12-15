@@ -9,9 +9,11 @@ import { Avisos } from "./Avisos";
 import { Calendario } from "./Calendario";
 import { Marco } from "./Marco";
 import { Notas } from "./Notas";
+import { Recorrido } from "./Recorrido";
+import { Recursos } from "./Recursos";
 import { Tareas } from "./Tareas";
 
-type Vista = "inicio" | "tareas" | "notas" | "anuncios" | "avisos" | "calendario" | "asistencia";
+type Vista = "inicio" | "tareas" | "notas" | "anuncios" | "avisos" | "calendario" | "asistencia" | "recorrido" | "recursos";
 
 export function Inicio() {
   const { estado, salir } = useSesion();
@@ -36,6 +38,8 @@ export function Inicio() {
 
   const volver = () => setVista("inicio");
   if (vista === "avisos") return <Avisos silenciado={silenciado} onCambio={setSilenciado} onVolver={volver} />;
+  if (vista === "recorrido") return <Recorrido onVolver={volver} />;
+  if (vista === "recursos") return <Recursos onVolver={volver} />;
   if (vista === "calendario") return <Calendario onVolver={volver} />;
   if (vista === "asistencia") return <Asistencia onVolver={volver} />;
   if (vista === "anuncios") return <Anuncios onVolver={volver} />;
@@ -52,6 +56,8 @@ export function Inicio() {
       </div>
       <button className="btn" onClick={() => setVista("tareas")}>Mis tareas</button>
       <button className="btn" onClick={() => setVista("notas")}>Mis notas</button>
+      <button className="btn" onClick={() => setVista("recorrido")}>Recorrido</button>
+      <button className="btn" onClick={() => setVista("recursos")}>Recursos</button>
       <button className="btn" onClick={() => setVista("calendario")}>Calendario</button>
       <button className="btn" onClick={() => setVista("asistencia")}>Asistencia</button>
       <button className="btn" onClick={() => setVista("anuncios")}>Anuncios</button>

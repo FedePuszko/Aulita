@@ -68,3 +68,6 @@ textarea.entrada { width: 100%; resize: vertical; }
 .dia{width:100%;min-height:44px;border:1px solid #e3c9b8;background:#fff;position:relative}
 .dia.hoy{border:2px solid #b79cd9;font-weight:700}.dia.sin_clase{background:#f4dede}
 .punto{position:absolute;right:2px;bottom:1px;font-size:.65rem;color:#6b4fa0}
+.unidad.bloqueada{filter:grayscale(1);opacity:.65}
+.chip.terminada{background:#d9efd9}.chip.en_curso{background:#d9e6f7}.chip.proxima,.chip.sin_fecha{background:#eee}
+.auto{margin-top:8px;padding-top:8px;border-top:1px dashed #b79cd9}
