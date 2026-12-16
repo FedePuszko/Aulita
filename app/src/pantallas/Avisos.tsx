@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { etiquetaAviso } from "../lib/avisos";
 import { fechaHora } from "../lib/formato";
-import { activarPush, desactivarPush, estadoPush, TEXTO_PUSH, type EstadoPush } from "../lib/push";
+import { activarPush, desactivarPush, ErrorPush, estadoPush, TEXTO_PUSH, type EstadoPush } from "../lib/push";
 import { supabase } from "../lib/supabase";
 import { Aviso, Marco } from "./Marco";
 
@@ -28,7 +28,13 @@ export function Avisos({ silenciado, onCambio, onVolver }: { silenciado: boolean
   useEffect(() => { void estadoPush().then(setPush); }, []);
   async function alternarPush() {
     setMsg(null);
-    setPush(push === "activo" ? await desactivarPush() : await activarPush());
+    try { setPush(push === "activo" ? await desactivarPush() : await activarPush()); }
+    catch (e) {
+      const paso = e instanceof ErrorPush ? e.paso : "otro";
+      const det = (e as Error).message.slice(0, 160);
+      setMsg(paso === "guardar" ? `El servidor no pudo guardar este dispositivo (${det}).` : `Este navegador no pudo activar los avisos (${det}).`);
+      setPush(await estadoPush());
+    }
   }
 
   async function cambiar() {

@@ -1,6 +1,11 @@
 // Avisos al celular (Web Push). La clave pública del servidor (VAPID) va en VITE_VAPID_PUBLIC_KEY; la privada nunca sale del servidor.
 import { rpcSeguro } from "./gamificacion";
+import { supabase } from "./supabase";
 
+// Falla al activar: "subscribe" (el navegador no pudo suscribir) o "guardar" (el servidor rechazó el dispositivo).
+export class ErrorPush extends Error {
+  constructor(public paso: "subscribe" | "guardar", detalle: string) { super(detalle); this.name = "ErrorPush"; }
+}
 export type EstadoPush = "no_soportado" | "sin_configurar" | "bloqueado" | "desactivado" | "activo";
 
 export function claveVapid(): string { return (import.meta.env?.VITE_VAPID_PUBLIC_KEY as string | undefined) ?? ""; }
@@ -29,9 +34,18 @@ export async function activarPush(clave = claveVapid()): Promise<EstadoPush> {
   const permiso = await Notification.requestPermission();
   if (permiso !== "granted") return permiso === "denied" ? "bloqueado" : "desactivado";
   const reg = await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) as BufferSource }));
-  const r = await rpcSeguro("guardar_suscripcion", { p_endpoint: sub.endpoint, p_p256dh: aBase64Url(sub.getKey("p256dh")), p_auth: aBase64Url(sub.getKey("auth")) });
-  if (r.error) { await sub.unsubscribe().catch(() => false); return "desactivado"; }
+  let sub: PushSubscription;
+  try {
+    sub = (await reg.pushManager.getSubscription()) ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveABytes(clave) as BufferSource }));
+  } catch (e) {
+    throw new ErrorPush("subscribe", `${(e as Error).name}: ${(e as Error).message}`);
+  }
+  let falla = "";
+  try {
+    const r = await supabase!.rpc("guardar_suscripcion", { p_endpoint: sub.endpoint, p_p256dh: aBase64Url(sub.getKey("p256dh")), p_auth: aBase64Url(sub.getKey("auth")) });
+    if (r.error) falla = r.error.message;
+  } catch (e) { falla = (e as Error).message; }
+  if (falla) { await sub.unsubscribe().catch(() => false); throw new ErrorPush("guardar", falla); }
   return "activo";
 }
 
