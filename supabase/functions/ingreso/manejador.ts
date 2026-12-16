@@ -26,10 +26,14 @@ const MAX_CUERPO = 2000;
 const MSG_ENTRAR = "Datos incorrectos o cuenta bloqueada. Si seguís con problemas, avisale a tu profe.";
 
 export async function manejar(req: Request, d: Deps): Promise<Response> {
+  // ORIGEN_PERMITIDO puede ser uno solo, "*" o varios separados por coma (p. ej. el sitio publicado y localhost para probar).
+  const lista = d.origenPermitido.split(",").map((s) => s.trim()).filter(Boolean);
+  const origen = req.headers.get("Origin") ?? "";
+  const permitido = lista.length <= 1 ? (lista[0] ?? "*") : lista.includes(origen) ? origen : lista[0];
   const cabeceras: Record<string, string> = {
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
-    "Access-Control-Allow-Origin": d.origenPermitido,
+    "Access-Control-Allow-Origin": permitido,
     "Access-Control-Allow-Headers": "authorization, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",

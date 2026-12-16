@@ -236,3 +236,15 @@ test("pedidos raros: método, JSON, tamaño, acción y CORS", async () => {
   const o = await pedir(deps, null, { metodo: "OPTIONS" });
   assert.equal(o.status, 204); assert.equal(o.headers.get("access-control-allow-origin"), "https://app.example");
 });
+
+test("CORS con varios orígenes: responde con el que pide si está en la lista, y si no con el primero", async () => {
+  const { deps } = mundo();
+  deps.origenPermitido = "https://app.example, http://localhost:5173";
+  const con = (origin) => manejar(new Request("https://f.example/ingreso", { method: "OPTIONS", headers: origin ? { origin } : {} }), deps);
+  assert.equal((await con("http://localhost:5173")).headers.get("access-control-allow-origin"), "http://localhost:5173");
+  assert.equal((await con("https://app.example")).headers.get("access-control-allow-origin"), "https://app.example");
+  assert.equal((await con("https://malo.example")).headers.get("access-control-allow-origin"), "https://app.example");
+  assert.equal((await con(null)).headers.get("access-control-allow-origin"), "https://app.example");
+  deps.origenPermitido = "*";
+  assert.equal((await con("https://x.example")).headers.get("access-control-allow-origin"), "*");
+});
